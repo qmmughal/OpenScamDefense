@@ -1,16 +1,30 @@
 {
   "name": "@openscamdefense/sdk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Zero-dependency TypeScript SDK for the OpenScamDefense REST API.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qmmughal/OpenScamDefense.git",
+    "directory": "sdk/typescript"
+  },
+  "homepage": "https://github.com/qmmughal/OpenScamDefense#readme",
+  "bugs": {
+    "url": "https://github.com/qmmughal/OpenScamDefense/issues"
+  },
+  "keywords": ["scam-detection", "phishing", "security", "openscamdefense"],
   "scripts": {
     "build": "tsc",
     "test": "node --test test/client.test.mjs"

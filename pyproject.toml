@@ -4,20 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openscamdefense"
-version = "0.1.0"
+version = "0.4.0"
 description = "Local-first, explainable, privacy-preserving open-source scam and phishing defense engine."
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 requires-python = ">=3.11"
 authors = [
     { name = "OpenScamDefense Contributors" }
 ]
 keywords = ["cybersecurity", "scam-detection", "phishing", "threat-intelligence", "privacy"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -32,12 +31,24 @@ dependencies = [
     "idna>=3.6",
     "psutil>=5.9.0",
     "httpx>=0.27.0",
+    "numpy>=1.26.0",
+    "pillow>=10.0.0",
+    "opencv-python>=4.8.0",
+    "cryptography>=42.0.0",
+    "python-multipart>=0.0.9",
 ]
 
+[project.urls]
+Homepage = "https://github.com/qmmughal/OpenScamDefense"
+Repository = "https://github.com/qmmughal/OpenScamDefense"
+Issues = "https://github.com/qmmughal/OpenScamDefense/issues"
+
 [project.optional-dependencies]
+ocr = ["rapidocr-onnxruntime>=1.3.0"]
 ml-onnx = ["onnxruntime>=1.17.0"]
 ml-hf = ["transformers>=4.40.0", "torch>=2.2.0"]
-dev = ["pytest>=8.0.0"]
+postgres = ["psycopg[binary]>=3.1.0"]
+dev = ["pytest>=8.0.0", "playwright>=1.45.0"]
 
 [project.scripts]
 openscamdefense = "openscamdefense.cli.main:main"
