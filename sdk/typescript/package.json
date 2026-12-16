@@ -27,7 +27,18 @@
   "bugs": {
     "url": "https://github.com/qmmughal/OpenScamDefense/issues"
   },
-  "keywords": ["scam-detection", "phishing", "security", "openscamdefense"],
+  "keywords": [
+    "scam-detection",
+    "scam-detector",
+    "phishing-detection",
+    "anti-phishing",
+    "fraud-detection",
+    "url-checker",
+    "cybersecurity",
+    "threat-intelligence",
+    "typescript",
+    "openscamdefense"
+  ],
   "scripts": {
     "build": "tsc",
     "test": "node --test test/client.test.mjs"

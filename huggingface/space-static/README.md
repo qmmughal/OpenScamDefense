@@ -7,6 +7,15 @@ sdk: static
 app_file: index.html
 license: apache-2.0
 pinned: false
+tags:
+- phishing-detection
+- scam-detector
+- anti-phishing
+- fraud-detection
+- threat-intelligence
+- url-checker
+- privacy-preserving
+- cybersecurity
 ---
 
 # OpenScamDefense — Browser-Local Scam & Link Checker

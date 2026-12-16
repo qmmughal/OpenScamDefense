@@ -1,42 +1,59 @@
 # OpenScamDefense
 
-**Local-first, explainable, privacy-preserving open-source defense against digital scams, phishing, financial fraud, impersonation, and social engineering.**
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/openscamdefense?label=PyPI%20openscamdefense)](https://pypi.org/project/openscamdefense/)
+[![PyPI SDK](https://img.shields.io/pypi/v/openscamdefense-sdk?label=PyPI%20SDK)](https://pypi.org/project/openscamdefense-sdk/)
+[![npm](https://img.shields.io/npm/v/%40qmmughal%2Fopenscamdefense-sdk?label=npm%20SDK)](https://www.npmjs.com/package/@qmmughal/openscamdefense-sdk)
+[![Hugging Face Space](https://img.shields.io/badge/Hugging%20Face-Live%20Demo-yellow)](https://huggingface.co/spaces/qmmughal/OpenScamDefense)
+
+**OpenScamDefense** is an open-source, local-first, privacy-preserving scam detector, offline phishing URL checker, and explainable threat-intelligence platform. Built for individuals, elderly users, developers, researchers, and security teams, it analyzes suspicious SMS/smishing messages, phishing emails (`.eml`), lookalike links, QR codes (quishing), screenshots, and voice transcripts **without mandatory paid AI APIs, cloud uploads, or telemetry**.
 
 > [!IMPORTANT]
 > **Safety & Limitations Notice:** OpenScamDefense is a defensive risk-assessment tool. A **LOW** risk assessment is **never** a guarantee of safety, and numeric risk scores (`0–100`) are uncalibrated heuristic indices—not calibrated probabilities. Always verify unexpected requests through an official channel you look up independently.
 
-## Implemented Capabilities (Milestones 1–4)
+## Live Ecosystem & Installations
 
-- **Core Offline Detection Engine:** Text scam detection (11+ scam categories + prompt-injection & obfuscation checks), strictly zero-network URL/homograph/typosquatting analysis, RFC 5322 `.eml` email header & HTML anchor mismatch detection, OpenCV QR payload extraction + real local ONNX OCR (`RapidOCRBackend` via `rapidocr-onnxruntime`), and voice-scam transcript + WAV acoustic heuristic inspection.
-- **Multilingual & Local ML:** 10-language scam cues (`en`, `es`, `fr`, `de`, `pt`, `ar`, `ur`, `hi`, `id`, `ru`), localized safety notices, CPU-only Naive Bayes (`LocalStatisticalProvider`), and a verified 0.5 MB neural ONNX classifier (`osd_text_mlp_v1.onnx`) alongside `ModelRegistry` (`trust_remote_code=False`, SHA-256 verification).
-- **Developer & Browser Ecosystem:** FastAPI REST backend (`/docs`), Click/Rich CLI (`openscamdefense`), accessible React + TypeScript PWA (`web/`, verified with Playwright headless Chrome E2E), Python SDK (`sdk/python/`), zero-dependency TypeScript SDK (`sdk/typescript/`), Chrome/Edge MV3 & Firefox extensions (`browser-extension/`), and Hugging Face Space & dataset validator (`datasets/validate_dataset.py`).
-- **Threat Intelligence & Enterprise:** STIX 2.1 bundles, read-only TAXII 2.1 endpoints (`/taxii2/`), MISP Event exchange, HMAC-SHA256 & Ed25519 asymmetric indicator signing, token-authenticated & quorum-moderated community anti-poisoning store (`core/community.py`), SIEM CEF/JSON exporter (`examples/enterprise/siem_cef_exporter.py`), and optional PostgreSQL store (`core/storage_postgres.py`).
+- **Live Browser Demo (Zero Upload):** https://huggingface.co/spaces/qmmughal/OpenScamDefense
+- **Core CLI & REST API (`pip install openscamdefense`):** https://pypi.org/project/openscamdefense/
+- **Python SDK (`pip install openscamdefense-sdk`):** https://pypi.org/project/openscamdefense-sdk/
+- **TypeScript SDK (`npm install @qmmughal/openscamdefense-sdk`):** https://www.npmjs.com/package/@qmmughal/openscamdefense-sdk
+- **ONNX Model Hub:** https://huggingface.co/qmmughal/openscamdefense-model
+- **Synthetic Evaluation Datasets (`OpenScamBench`):** https://huggingface.co/datasets/qmmughal/openscamdefense-datasets
+
+## Key Capabilities
+
+- **Offline Phishing URL & Homograph Checker:** Detects Punycode (`xn--`), Cyrillic/Greek Unicode homographs, leetspeak/edit-distance typosquatting, `@` userinfo deception, raw/private/metadata IPs, URL shorteners, and dangerous schemes (`javascript:`, `data:`) with **zero outbound network requests**.
+- **Explainable Text & Social-Engineering Detection:** Identifies phishing/OTP harvesting, gift-card & advance-fee fraud, government/bank/postal impersonation, employment task scams, romance/pig-butchering grooming, crypto seed-phrase theft, fake shopping, and prompt-injection attempts across **10 languages** (`en`, `es`, `fr`, `de`, `pt`, `ar`, `ur`, `hi`, `id`, `ru`).
+- **Multimodal Offline Inspection:** Parses RFC 5322 `.eml` headers/HTML anchors/dangerous attachment filenames, extracts QR codes with OpenCV, performs local CPU screenshot OCR (`RapidOCR`), and inspects voice-scam transcripts + PCM WAV acoustic heuristics.
+- **Local AI Model Registry:** Supports deterministic rule-only mode, CPU Naive Bayes (`LocalStatisticalProvider`), verified `osd_text_mlp_v1.onnx` (`ONNXProvider`), and local-only `HFTransformersProvider` / localhost `OllamaProvider` with mandatory SHA-256 checksums and `trust_remote_code=False`.
+- **Open Threat Intelligence & Enterprise:** STIX 2.1 bundle export, read-only TAXII 2.1 endpoints (`/taxii2/`), MISP Event import/export, HMAC-SHA256 & Ed25519 indicator signing, anti-PII quorum-moderated community reporting, SIEM CEF/JSON export, and optional PostgreSQL persistence.
 
 ## 5-Minute Quickstart
 
-### 1. Install Python Backend & CLI
+### 1. Install from PyPI (or from Source)
 
 ```powershell
-python -m venv --system-site-packages .venv
-.\.venv\Scripts\python.exe -m pip install -e . --no-build-isolation --no-deps
+pip install openscamdefense
 ```
 
-### 2. Run CLI & Benchmarks
+*(From source checkout: `python -m venv --system-site-packages .venv` then `.\.venv\Scripts\python.exe -m pip install -e .`)*
+
+### 2. Run CLI & `OpenScamBench`
 
 ```powershell
-.\.venv\Scripts\openscamdefense.exe analyze-text "URGENT: Your bank account is suspended. Verify at http://93.184.216.34/login"
-.\.venv\Scripts\openscamdefense.exe analyze-url "https://paypa1-security-verify.xyz/signin"
-.\.venv\Scripts\openscamdefense.exe models list
-.\.venv\Scripts\openscamdefense.exe benchmark --dataset benchmarks/datasets/synthetic_eval_v2.jsonl
+openscamdefense analyze-text "URGENT: Your bank account is suspended. Verify at http://93.184.216.34/login"
+openscamdefense analyze-url "https://paypa1-security-verify.xyz/signin"
+openscamdefense models list
+openscamdefense benchmark --dataset benchmarks/datasets/synthetic_eval_v2.jsonl
 ```
 
-### 3. Start Local REST API & Web PWA
+### 3. Start Local REST API & Accessible Web PWA
 
 ```powershell
-.\.venv\Scripts\openscamdefense.exe serve --host 127.0.0.1 --port 8000
+openscamdefense serve --host 127.0.0.1 --port 8000
 ```
 
-In another terminal:
+Interactive OpenAPI docs run at `http://127.0.0.1:8000/docs`. In another terminal for the React UI:
 
 ```powershell
 cd web
@@ -51,8 +68,20 @@ npm run dev
 
 *Note:* Both synthetic suites measure baseline coverage across known authored patterns and hard-negative legitimate messages; real-world unseen scam distributions will exhibit lower recall, and raw audio transcription, neural Hugging Face transformer weights, and PostgreSQL drivers remain optional host dependencies.
 
+## Frequently Asked Questions (FAQ)
+
+### Does OpenScamDefense visit suspicious links or upload my messages to cloud AI APIs?
+No. Core URL, email, QR, and text analysis runs 100% locally offline without opening suspicious links or sending user content to external paid AI APIs.
+
+### How is OpenScamDefense different from closed-source tools like Bitdefender Scamio or Norton Genie?
+OpenScamDefense is Apache-2.0 open source, self-hostable, free of mandatory telemetry, explicitly warns when risk scores are uncalibrated heuristics, detects prompt-injection attempts, and provides open STIX 2.1 / TAXII 2.1 / MISP threat-intelligence interoperability.
+
+### Can developers integrate OpenScamDefense without using the web UI?
+Yes. Developers can integrate via the REST API (`/api/v1/analyze/*`), the CLI (`openscamdefense`), the Python SDK (`openscamdefense-sdk`), or the zero-dependency TypeScript SDK (`@qmmughal/openscamdefense-sdk`).
+
 ## Documentation
 
+- [llms.txt](llms.txt) — Machine-readable summary for AI assistants & search engines
 - [RESEARCH.md](RESEARCH.md) — Competitive, dataset, model & standards research
 - [COMPETITORS.md](COMPETITORS.md) — Feature & privacy comparison matrix
 - [ARCHITECTURE.md](ARCHITECTURE.md) — System design & monorepo structure
