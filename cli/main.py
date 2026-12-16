@@ -1,0 +1,266 @@
+"""Command-line interface for OpenScamDefense."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Optional
+
+import click
+import uvicorn
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+
+from openscamdefense import __version__
+from openscamdefense.benchmarks.runner import OpenScamBenchRunner, format_benchmark_markdown
+from openscamdefense.core.models import AnalysisRequest, AnalysisResult, RiskCategory
+from openscamdefense.core.pipeline import DetectionPipeline
+from openscamdefense.core.storage import SQLiteAnalysisStore
+from openscamdefense.providers.hf_provider import HFTransformersProvider
+from openscamdefense.providers.ollama_provider import OllamaProvider
+from openscamdefense.providers.onnx_provider import ONNXProvider
+from openscamdefense.providers.rule_only import RuleOnlyProvider
+
+console = Console()
+
+_RISK_COLORS = {
+    RiskCategory.LOW: "green",
+    RiskCategory.MODERATE: "yellow",
+    RiskCategory.HIGH: "red",
+    RiskCategory.CRITICAL: "bold red",
+}
+
+
+def _render_result(result: AnalysisResult) -> None:
+    color = _RISK_COLORS.get(result.risk_category, "white")
+    header = (
+        f"[{color}]Risk Category: {result.risk_category.value.upper()}[/{color}]  |  "
+        f"Heuristic Index: {result.risk_score}/100  |  "
+        f"Uncertainty: {result.uncertainty.level.value.upper()}"
+    )
+    console.print(Panel(f"{header}\n\n{result.summary}", title=f"OpenScamDefense ({result.analysis_id})"))
+
+    if result.indicators:
+        table = Table(title="Detected Indicators", show_lines=True)
+        table.add_column("Severity", style="bold")
+        table.add_column("Category")
+        table.add_column("Indicator")
+        table.add_column("Explanation")
+        for ind in result.indicators:
+            table.add_row(ind.severity.value.upper(), ind.category.value, ind.title, ind.explanation)
+        console.print(table)
+
+    console.print("\n[bold]Recommended Defensive Actions:[/bold]")
+    for idx, act in enumerate(result.recommended_actions, start=1):
+        console.print(f"  {idx}. {act}")
+
+    console.print("\n[dim]Limitations & Safety Notice:[/dim]")
+    for lim in result.limitations:
+        console.print(f"  [dim]- {lim}[/dim]")
+
+
+def _exit_code_for_risk(result: AnalysisResult) -> int:
+    if result.risk_category in {RiskCategory.HIGH, RiskCategory.CRITICAL}:
+        return 2
+    if result.risk_category == RiskCategory.MODERATE:
+        return 1
+    return 0
+
+
+@click.group(help="OpenScamDefense — Local-first, explainable scam and phishing defense CLI.")
+@click.version_option(version=__version__)
+def main() -> None:
+    pass
+
+
+@main.command("analyze-text")
+@click.argument("text", required=False)
+@click.option("--file", "file_path", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Read suspicious text from a UTF-8 file.")
+@click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
+@click.option("--save", is_flag=True, help="Opt-in to save result to local SQLite history.")
+@click.option("--exit-code", is_flag=True, help="Exit 1 for moderate risk, 2 for high/critical risk.")
+def analyze_text_cmd(
+    text: Optional[str],
+    file_path: Optional[Path],
+    as_json: bool,
+    save: bool,
+    exit_code: bool,
+) -> None:
+    """Analyze a suspicious text message or email body."""
+    content = text
+    if file_path is not None:
+        content = file_path.read_text(encoding="utf-8")
+    elif content is None and not sys.stdin.isatty():
+        content = sys.stdin.read()
+
+    if not content or not content.strip():
+        raise click.UsageError("Provide TEXT argument, --file, or stdin input.")
+
+    pipeline = DetectionPipeline(store=SQLiteAnalysisStore() if save else None)
+    result = pipeline.analyze_text(content, save_to_history=save)
+    if as_json:
+        click.echo(result.model_dump_json(indent=2))
+    else:
+        _render_result(result)
+    if exit_code:
+        raise SystemExit(_exit_code_for_risk(result))
+
+
+@main.command("analyze-url")
+@click.argument("url")
+@click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
+@click.option("--save", is_flag=True, help="Opt-in to save result to local SQLite history.")
+@click.option("--exit-code", is_flag=True, help="Exit 1 for moderate risk, 2 for high/critical risk.")
+def analyze_url_cmd(url: str, as_json: bool, save: bool, exit_code: bool) -> None:
+    """Analyze a suspicious URL strictly offline (never visits the destination)."""
+    pipeline = DetectionPipeline(store=SQLiteAnalysisStore() if save else None)
+    result = pipeline.analyze_url(url, save_to_history=save)
+    if as_json:
+        click.echo(result.model_dump_json(indent=2))
+    else:
+        _render_result(result)
+    if exit_code:
+        raise SystemExit(_exit_code_for_risk(result))
+
+
+@main.command("analyze")
+@click.option("--text", default=None, help="Suspicious message text.")
+@click.option("--url", default=None, help="Suspicious URL.")
+@click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
+@click.option("--save", is_flag=True, help="Opt-in to save result to local SQLite history.")
+def analyze_combined_cmd(text: Optional[str], url: Optional[str], as_json: bool, save: bool) -> None:
+    """Analyze text and/or URL together."""
+    if not text and not url:
+        raise click.UsageError("Provide at least --text or --url.")
+    pipeline = DetectionPipeline(store=SQLiteAnalysisStore() if save else None)
+    result = pipeline.analyze(AnalysisRequest(text=text, url=url, save_to_history=save))
+    if as_json:
+        click.echo(result.model_dump_json(indent=2))
+    else:
+        _render_result(result)
+
+
+@main.group("history")
+def history_group() -> None:
+    """Manage opt-in local SQLite analysis history."""
+
+
+@history_group.command("list")
+@click.option("--limit", default=20, show_default=True)
+def history_list(limit: int) -> None:
+    store = SQLiteAnalysisStore()
+    items = store.list_recent(limit=limit)
+    if not items:
+        console.print("No saved analysis history.")
+        return
+    table = Table(title="Saved Local Analysis History")
+    table.add_column("ID")
+    table.add_column("Type")
+    table.add_column("Risk")
+    table.add_column("Score")
+    table.add_column("Preview (Redacted)")
+    for item in items:
+        table.add_row(
+            item.analysis_id,
+            item.input_type.value,
+            item.risk_category.value.upper(),
+            str(item.risk_score),
+            item.input_preview,
+        )
+    console.print(table)
+
+
+@history_group.command("show")
+@click.argument("analysis_id")
+def history_show(analysis_id: str) -> None:
+    store = SQLiteAnalysisStore()
+    item = store.get(analysis_id)
+    if not item:
+        raise click.ClickException(f"Analysis '{analysis_id}' not found.")
+    _render_result(item)
+
+
+@history_group.command("delete")
+@click.argument("analysis_id")
+def history_delete(analysis_id: str) -> None:
+    store = SQLiteAnalysisStore()
+    if store.delete(analysis_id):
+        console.print(f"Deleted analysis '{analysis_id}'.")
+    else:
+        raise click.ClickException(f"Analysis '{analysis_id}' not found.")
+
+
+@history_group.command("clear")
+@click.confirmation_option(prompt="Delete ALL locally saved analysis history?")
+def history_clear() -> None:
+    store = SQLiteAnalysisStore()
+    count = store.clear_all()
+    console.print(f"Cleared {count} record(s) from local history.")
+
+
+@main.command("benchmark")
+@click.option("--dataset", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None, help="Optional JSONL benchmark path.")
+@click.option("--json", "as_json", is_flag=True, help="Output JSON metrics.")
+@click.option("--output-md", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Write Markdown report to path.")
+def benchmark_cmd(dataset: Optional[Path], as_json: bool, output_md: Optional[Path]) -> None:
+    """Run OpenScamBench evaluation suite and report reproducible metrics."""
+    runner = OpenScamBenchRunner(dataset_path=dataset)
+    report = runner.run()
+    if output_md is not None:
+        output_md.parent.mkdir(parents=True, exist_ok=True)
+        output_md.write_text(format_benchmark_markdown(report), encoding="utf-8")
+        console.print(f"Benchmark report written to {output_md}")
+
+    if as_json:
+        click.echo(json.dumps(report, indent=2))
+        return
+
+    table = Table(title=f"OpenScamBench Results ({report['dataset_name']})")
+    table.add_column("Metric")
+    table.add_column("Value", justify="right")
+    for k in [
+        "total_samples",
+        "accuracy",
+        "precision",
+        "recall",
+        "f1_score",
+        "false_positive_rate",
+        "false_negative_rate",
+        "legitimate_fpr",
+        "adversarial_recall",
+        "multilingual_recall",
+        "mean_latency_ms",
+        "p95_latency_ms",
+        "rss_memory_mb",
+    ]:
+        table.add_row(k, str(report[k]))
+    console.print(table)
+
+
+@main.command("info")
+def info_cmd() -> None:
+    """Show active detectors, model providers, and privacy posture."""
+    pipeline = DetectionPipeline()
+    console.print(f"[bold]OpenScamDefense v{__version__}[/bold] (Apache-2.0)")
+    console.print("Mode: Local-first, offline-capable, zero mandatory telemetry.\n")
+    console.print("[bold]Detectors:[/bold]")
+    for d in pipeline.detectors:
+        console.print(f"  - {d.name} v{d.version} ({', '.join(i.value for i in d.supported_inputs)})")
+    console.print("\n[bold]Model Providers:[/bold]")
+    for p in [RuleOnlyProvider(), ONNXProvider(), HFTransformersProvider(), OllamaProvider(enabled=False)]:
+        st = p.status()
+        console.print(f"  - {st.name}: enabled={st.enabled}, available={st.available} — {st.details}")
+
+
+@main.command("serve")
+@click.option("--host", default="127.0.0.1", show_default=True)
+@click.option("--port", default=8000, show_default=True, type=int)
+def serve_cmd(host: str, port: int) -> None:
+    """Start the local FastAPI REST backend."""
+    uvicorn.run("openscamdefense.api.app:app", host=host, port=port, reload=False)
+
+
+if __name__ == "__main__":
+    main()

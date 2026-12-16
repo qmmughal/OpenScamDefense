@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openscamdefense"
+version = "0.1.0"
+description = "Local-first, explainable, privacy-preserving open-source scam and phishing defense engine."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [
+    { name = "OpenScamDefense Contributors" }
+]
+keywords = ["cybersecurity", "scam-detection", "phishing", "threat-intelligence", "privacy"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+]
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn>=0.27.0",
+    "pydantic>=2.6.0",
+    "click>=8.1.0",
+    "rich>=13.0.0",
+    "idna>=3.6",
+    "psutil>=5.9.0",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+ml-onnx = ["onnxruntime>=1.17.0"]
+ml-hf = ["transformers>=4.40.0", "torch>=2.2.0"]
+dev = ["pytest>=8.0.0"]
+
+[project.scripts]
+openscamdefense = "openscamdefense.cli.main:main"
+
+[tool.setuptools]
+include-package-data = true
+packages = [
+    "openscamdefense",
+    "openscamdefense.core",
+    "openscamdefense.detectors",
+    "openscamdefense.providers",
+    "openscamdefense.api",
+    "openscamdefense.cli",
+    "openscamdefense.protocol",
+    "openscamdefense.benchmarks",
+]
+
+[tool.setuptools.package-dir]
+"openscamdefense" = "openscamdefense"
+"openscamdefense.core" = "core"
+"openscamdefense.detectors" = "detectors"
+"openscamdefense.providers" = "providers"
+"openscamdefense.api" = "api"
+"openscamdefense.cli" = "cli"
+"openscamdefense.protocol" = "protocol"
+"openscamdefense.benchmarks" = "benchmarks"
+
+[tool.setuptools.package-data]
+"openscamdefense.benchmarks" = ["datasets/*.jsonl", "datasets/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

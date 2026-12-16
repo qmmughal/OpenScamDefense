@@ -1,0 +1,375 @@
+:root {
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --text: #111827;
+  --muted: #4b5563;
+  --border: #d1d5db;
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --low-bg: #ecfdf5;
+  --low-fg: #065f46;
+  --mod-bg: #fffbeb;
+  --mod-fg: #92400e;
+  --high-bg: #fef2f2;
+  --high-fg: #991b1b;
+  --crit-bg: #fef2f2;
+  --crit-fg: #7f1d1d;
+  --focus: #2563eb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.55;
+  font-size: 17px;
+}
+
+.app-shell.large-text {
+  font-size: 20px;
+}
+
+.app-shell.large-text input,
+.app-shell.large-text textarea,
+.app-shell.large-text button {
+  font-size: 19px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+.skip-link:focus {
+  position: static;
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  background: var(--primary);
+  color: #fff;
+}
+
+.container {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.site-header {
+  background: #0f172a;
+  color: #f9fafb;
+}
+
+.header-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem 1rem;
+  flex-wrap: wrap;
+}
+
+.site-header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.tagline {
+  margin: 0.25rem 0 0;
+  color: #cbd5e1;
+}
+
+.privacy-banner {
+  background: #1e293b;
+  border-top: 1px solid #334155;
+  padding: 0.65rem 0;
+  font-size: 0.95rem;
+  color: #e2e8f0;
+}
+
+.main-content {
+  padding-top: 1.5rem;
+  padding-bottom: 3rem;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.tab {
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.65rem 1rem;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.panel,
+.result-card {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.examples-bar {
+  margin-bottom: 1rem;
+}
+
+.example-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.field {
+  margin-bottom: 1rem;
+}
+
+.field label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.field textarea,
+.field input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 2px solid #9ca3af;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.field textarea:focus,
+.field input:focus,
+button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.form-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.submit-row,
+.export-row,
+.history-actions,
+.history-item-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.btn {
+  border-radius: 8px;
+  padding: 0.7rem 1.15rem;
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #ffffff;
+}
+.btn-primary:hover {
+  background: var(--primary-hover);
+}
+.btn-secondary {
+  background: #f3f4f6;
+  color: #111827;
+  border-color: #9ca3af;
+}
+.btn-danger {
+  background: #b91c1c;
+  color: #ffffff;
+}
+.btn-chip {
+  background: #eff6ff;
+  color: #1e3a8a;
+  border-color: #bfdbfe;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.result-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1rem;
+}
+
+.score-box {
+  background: #f8fafc;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  text-align: center;
+  min-width: 170px;
+}
+
+.score-number {
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.score-caption {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.risk-badge,
+.severity-tag {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.badge-low,
+.sev-low {
+  background: var(--low-bg);
+  color: var(--low-fg);
+  border: 1px solid #6ee7b7;
+}
+.badge-moderate,
+.sev-medium {
+  background: var(--mod-bg);
+  color: var(--mod-fg);
+  border: 1px solid #fcd34d;
+}
+.badge-high,
+.sev-high {
+  background: var(--high-bg);
+  color: var(--high-fg);
+  border: 1px solid #fca5a5;
+}
+.badge-critical,
+.sev-critical {
+  background: #7f1d1d;
+  color: #ffffff;
+}
+
+.actions-panel {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  margin-top: 1rem;
+}
+
+.indicator-list,
+.history-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.indicator-item,
+.history-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.indicator-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.evidence-snippet {
+  background: #f3f4f6;
+  padding: 0.35rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.92rem;
+  word-break: break-all;
+}
+
+.uncertainty-panel {
+  background: #f9fafb;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  margin-top: 1rem;
+}
+
+.technical-details {
+  margin: 1rem 0;
+  padding: 0.75rem;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+
+.error-banner {
+  background: #fef2f2;
+  border: 2px solid #dc2626;
+  color: #7f1d1d;
+  padding: 0.85rem 1rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.history-header,
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.history-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.history-meta,
+.muted {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  padding: 1.25rem 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}

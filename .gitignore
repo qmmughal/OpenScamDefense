@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local SQLite & runtime artifacts
+*.db
+*.sqlite
+*.sqlite3
+.openscamdefense/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Node / Web
+node_modules/
+web/node_modules/
+web/dist/
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
