@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenScamDefense — Browser-Local Scam &amp; Link Checker</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="shell" class="app-shell">
+      <header class="site-header">
+        <div class="container header-inner">
+          <div>
+            <h1>OpenScamDefense</h1>
+            <p class="tagline">
+              Free, open-source scam &amp; link triage running 100% locally inside your browser.
+            </p>
+          </div>
+          <button id="large-text-btn" type="button" class="btn btn-secondary" aria-pressed="false">
+            Larger Text Size
+          </button>
+        </div>
+        <div class="privacy-banner" role="note">
+          <div class="container">
+            <strong>Privacy Guarantee:</strong> Nothing leaves your browser &bull; Zero tracking
+            &bull; Links are inspected offline and are <strong>never</strong> opened automatically.
+          </div>
+        </div>
+      </header>
+
+      <main class="container main-content">
+        <section class="panel">
+          <div class="examples-bar">
+            <span class="muted">Try a safe synthetic example:</span>
+            <div class="example-buttons">
+              <button type="button" class="btn btn-chip" data-example="phishing">
+                Fake Bank SMS
+              </button>
+              <button type="button" class="btn btn-chip" data-example="url">
+                Lookalike Link
+              </button>
+              <button type="button" class="btn btn-chip" data-example="job">
+                Fake Job Offer
+              </button>
+              <button type="button" class="btn btn-chip" data-example="legit">
+                Legitimate 2FA Notice
+              </button>
+            </div>
+          </div>
+
+          <form id="checker-form">
+            <div class="field">
+              <label for="text-input">Suspicious text message, email snippet, or chat message:</label>
+              <textarea
+                id="text-input"
+                rows="5"
+                placeholder="Paste suspicious text here..."
+              ></textarea>
+            </div>
+
+            <div class="field">
+              <label for="url-input">Suspicious website link (URL — never visited):</label>
+              <input
+                id="url-input"
+                type="text"
+                placeholder="https://example-login-check.xyz"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </div>
+
+            <div class="submit-row">
+              <button type="submit" class="btn btn-primary">Check Risk Now</button>
+              <button id="clear-btn" type="button" class="btn btn-secondary">Clear</button>
+            </div>
+          </form>
+        </section>
+
+        <section id="result-card" class="result-card hidden" aria-live="polite"></section>
+      </main>
+
+      <footer class="site-footer">
+        <div class="container">
+          OpenScamDefense (Apache-2.0) &bull;
+          <a href="https://github.com/qmmughal/OpenScamDefense" target="_blank" rel="noreferrer">
+            GitHub Repository
+          </a>
+          &bull;
+          <a href="https://huggingface.co/qmmughal/openscamdefense-model" target="_blank" rel="noreferrer">
+            ONNX Model
+          </a>
+          &bull;
+          <a href="https://huggingface.co/datasets/qmmughal/openscamdefense-datasets" target="_blank" rel="noreferrer">
+            Datasets
+          </a>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
