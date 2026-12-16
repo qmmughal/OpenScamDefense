@@ -5,13 +5,14 @@ import unittest
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from openscamdefense.core.models import InputType, RiskCategory, UncertaintyLevel
 from openscamdefense.core.pipeline import DetectionPipeline
 from openscamdefense.detectors.qr_and_image import (
     CallableOCRBackend,
     ImageValidationError,
+    RapidOCRBackend,
     UnavailableOCRBackend,
     validate_image_bytes,
 )
@@ -58,6 +59,31 @@ class TestQRAndImageDetector(unittest.TestCase):
             lambda _im: "URGENT: Your bank account is suspended. Buy Apple gift cards now."
         )
         res = self.pipeline.analyze_image(buf.getvalue(), ocr_backend=fake_ocr)
+        self.assertEqual(res.input_type, InputType.IMAGE)
+        self.assertIn(res.risk_category, {RiskCategory.HIGH, RiskCategory.CRITICAL})
+
+    def test_real_rapidocr_extracts_and_flags_scam_screenshot(self) -> None:
+        img = Image.new("RGB", (920, 260), color=(255, 255, 255))
+        draw = ImageDraw.Draw(img)
+        font = ImageFont.load_default(size=30)
+        draw.text(
+            (30, 45),
+            "URGENT: Your bank account is suspended.",
+            fill=(0, 0, 0),
+            font=font,
+        )
+        draw.text(
+            (30, 125),
+            "Buy Apple gift cards now to unlock it.",
+            fill=(0, 0, 0),
+            font=font,
+        )
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+
+        backend = RapidOCRBackend()
+        self.assertTrue(backend.is_available())
+        res = self.pipeline.analyze_image(buf.getvalue(), ocr_backend=backend)
         self.assertEqual(res.input_type, InputType.IMAGE)
         self.assertIn(res.risk_category, {RiskCategory.HIGH, RiskCategory.CRITICAL})
 

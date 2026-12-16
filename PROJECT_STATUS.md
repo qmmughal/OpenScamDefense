@@ -1,6 +1,6 @@
 # Project Status (`PROJECT_STATUS.md`)
 
-Tracks component readiness transparently per execution rules. All Milestones 1â€“4 components were verified locally (`59` Python unit/integration tests passed; dataset validator `0` errors; OpenScamBench v1 & v2 passed; TypeScript SDK & browser extension `node --test` suites passed; React TypeScript check & Vite build succeeded; live FastAPI server probe succeeded).
+Tracks component readiness transparently per execution rules. All local capabilities were verified after final code edits (`63` Python unit/integration tests, real `rapidocr_onnxruntime` screenshot OCR, real CPU `onnxruntime` neural inference, Ed25519 signing + authenticated moderation, `datasets/validate_dataset.py`, `OpenScamBench` v1/v2 & provider comparison, TypeScript SDK & browser extension `node --test` suites, React TypeScript/Vite build, and Playwright real headless Chrome E2E across 4 user flows).
 
 | Component | Design | Code | Tests Written | Tests Executed | Docs Updated | Remaining Limitations |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -10,14 +10,14 @@ Tracks component readiness transparently per execution rules. All Milestones 1â€
 | **TextScamDetector & i18n** | Done | Done | Done | Done | Done | 10-language rule baseline; nuanced idioms require future neural models. |
 | **OfflineURLDetector** | Done | Done | Done | Done | Done | Strictly offline: cannot inspect live WHOIS, domain age, or page HTML. |
 | **EmailDetector (`detectors/email_analyzer.py`)** | Done | Done | Done | Done | Done | Inspects RFC 5322 headers, HTML anchors, and attachment filenames offline; does not unpack archive payloads. |
-| **QR & Image Analyzer (`detectors/qr_and_image.py`)** | Done | Done | Done | Done | Done | Offline OpenCV QR decode verified; screenshot OCR requires optional `pytesseract` or `easyocr` installed locally. |
-| **Audio Scam Analyzer (`detectors/audio_scam.py`)** | Done | Done | Done | Done | Done | Inspects transcripts & WAV bounds; raw audio transcription requires optional local STT backend. |
-| **Model Provider Registry** | Done | Done | Done | Done | Done | Includes `RuleOnlyProvider` + `LocalStatisticalProvider`; ONNX/HF neural weights remain optional opt-in downloads. |
-| **TAXII 2.1, MISP & Signing (`protocol/`, `api/taxii.py`)** | Done | Done | Done | Done | Done | Read-only TAXII 2.1 feed + HMAC-SHA256 signing; asymmetric Ed25519 key distribution deferred to hosted deployment. |
-| **Community Anti-Poisoning (`core/community.py`)** | Done | Done | Done | Done | Done | Enforces anti-PII, protected-domain guard, and quorum=2; production requires authenticated moderator identity provider. |
-| **FastAPI Backend, CLI & Web PWA** | Done | Done | Done | Done | Done | In-memory rate limiter is per-process; Capacitor mobile wrapper requires Android/iOS SDK toolchain to compile native binaries. |
+| **QR & Screenshot OCR (`detectors/qr_and_image.py`)** | Done | Done | Done | Done | Done | Real offline OpenCV QR + `rapidocr_onnxruntime` OCR verified end-to-end on rendered PNGs. |
+| **Audio Scam & Acoustics (`detectors/audio_scam.py`)** | Done | Done | Done | Done | Done | Inspects transcripts, WAV bounds, and PCM acoustic anomalies (advisory only); raw audio transcription requires optional local STT backend. |
+| **Model Registry & Providers (`providers/`)** | Done | Done | Done | Done | Done | Bundled `RuleOnlyProvider`, `LocalStatisticalProvider`, and `ONNXProvider` (`osd_text_mlp_v1.onnx`, SHA-256 verified); `HFTransformersProvider` enforces `local_files_only=True, trust_remote_code=False` (tested via mock; weights not bundled). |
+| **TAXII 2.1, MISP & Signing (`protocol/`, `api/taxii.py`)** | Done | Done | Done | Done | Done | Read-only TAXII 2.1 feed + HMAC-SHA256 & Ed25519 asymmetric signing (`cryptography`). |
+| **Community Moderation (`core/community.py`, `api/app.py`)** | Done | Done | Done | Done | Done | Enforces anti-PII, protected-domain guard, quorum=2, and `X-OSD-Moderator-Token` auth (`401`/`503`). |
+| **FastAPI Backend, CLI & Web PWA** | Done | Done | Done | Done | Done | Verified end-to-end in headless Chrome via Playwright (`tests/e2e_web_playwright.py`); Capacitor native Android/iOS binaries require native SDK toolchains. |
 | **Python & TypeScript SDKs (`sdk/`)** | Done | Done | Done | Done | Done | Tested locally via ASGI/TestClient & mocked fetch; not yet published to PyPI/npm. |
-| **Browser Extension (`browser-extension/`)** | Done | Done | Done | Done | Done | Analyzer unit-tested via `node --test`; manual unpacked loading in Chrome/Edge/Firefox required. |
+| **Browser Extension (`browser-extension/`)** | Done | Done | Done | Done | Done | Analyzer + minimal-permission manifest tests pass via `node --test`; manual unpacked loading required until store publishing. |
 | **HF & Dataset Governance (`models/`, `datasets/`, `huggingface/`)** | Done | Done | Done | Done | Done | Privacy/leakage validator & Space scaffold ready; not auto-uploaded to Hugging Face Hub. |
-| **OpenScamBench (`benchmarks/`)** | Done | Done | Done | Done | Done | Synthetic `v1` (64) & multimodal `v2` (40) suites measure known-pattern baseline, not wild unseen generalization. |
-| **Docker Deployment (`deployment/`)** | Done | Done | Config written | Not run (daemon config restricted) | Done | Container build not executed locally due to Docker config permission error in environment. |
+| **OpenScamBench (`benchmarks/`)** | Done | Done | Done | Done | Done | Synthetic `v1` (64), `v2` (40), and provider comparison verified; measures known-pattern baseline, not wild unseen generalization. |
+| **Docker Deployment (`deployment/`)** | Done | Done | YAML valid | Not run (host Docker config denied) | Done | Container build not executed locally due to `.docker\config.json` Access Denied in environment. |

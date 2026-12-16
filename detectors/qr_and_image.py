@@ -62,6 +62,28 @@ class OCRBackend(ABC):
         """Extract text from a validated PIL Image locally."""
 
 
+class RapidOCRBackend(OCRBackend):
+    """Local CPU-only ONNX OCR using rapidocr-onnxruntime (no external Tesseract binary)."""
+
+    name = "rapidocr_onnxruntime"
+    _engine = None
+
+    def is_available(self) -> bool:
+        return importlib.util.find_spec("rapidocr_onnxruntime") is not None
+
+    def extract_text(self, image: Image.Image) -> str:
+        if RapidOCRBackend._engine is None:
+            from rapidocr_onnxruntime import RapidOCR  # type: ignore[import-not-found]
+
+            RapidOCRBackend._engine = RapidOCR()
+        rgb = np.array(image.convert("RGB"))
+        result, _ = RapidOCRBackend._engine(rgb)
+        if not result:
+            return ""
+        lines = [str(item[1]).strip() for item in result if len(item) >= 2 and str(item[1]).strip()]
+        return "\n".join(lines)
+
+
 class TesseractOCRBackend(OCRBackend):
     name = "pytesseract"
 
@@ -117,7 +139,7 @@ class UnavailableOCRBackend(OCRBackend):
 
 
 def get_default_ocr_backend() -> OCRBackend:
-    for backend in (TesseractOCRBackend(), EasyOCRBackend()):
+    for backend in (RapidOCRBackend(), TesseractOCRBackend(), EasyOCRBackend()):
         if backend.is_available():
             return backend
     return UnavailableOCRBackend()

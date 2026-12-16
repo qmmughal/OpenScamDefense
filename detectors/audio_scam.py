@@ -1,4 +1,4 @@
-"""Offline phone/voicemail scam transcript analyzer and bounded WAV metadata inspector."""
+"""Offline phone/voicemail scam transcript analyzer, WAV bounds, and acoustic heuristics."""
 
 from __future__ import annotations
 
@@ -7,7 +7,9 @@ import re
 import wave
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
+
+import numpy as np
 
 from openscamdefense.core.models import (
     DetectorResult,
@@ -73,13 +75,55 @@ class AudioInspectionInfo:
     transcript: str
     stt_backend: str
     warnings: List[str]
+    acoustic_metrics: Dict[str, float]
+
+
+def inspect_wav_acoustic_signals(
+    frames_bytes: bytes,
+    sample_width: int,
+    channels: int,
+) -> Dict[str, float]:
+    """Compute basic offline acoustic/signal metrics on PCM WAV audio."""
+    if not frames_bytes or sample_width not in {1, 2}:
+        return {}
+    dtype = np.uint8 if sample_width == 1 else np.int16
+    samples = np.frombuffer(frames_bytes, dtype=dtype).astype(np.float32)
+    if sample_width == 1:
+        samples = (samples - 128.0) / 128.0
+    else:
+        samples = samples / 32768.0
+    if channels > 1 and len(samples) >= channels:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    if samples.size == 0:
+        return {}
+
+    rms = float(np.sqrt(np.mean(samples ** 2)))
+    silence_ratio = float(np.mean(np.abs(samples) < 0.005))
+    clipping_ratio = float(np.mean(np.abs(samples) >= 0.99))
+
+    # Zero-crossing rate variability across 256-sample frames
+    frame_len = 256
+    n_frames = len(samples) // frame_len
+    zcr_std = 0.0
+    if n_frames >= 4:
+        framed = samples[: n_frames * frame_len].reshape(n_frames, frame_len)
+        signs = np.signbit(framed)
+        zcrs = np.mean(signs[:, 1:] != signs[:, :-1], axis=1)
+        zcr_std = float(np.std(zcrs))
+
+    return {
+        "rms_energy": round(rms, 5),
+        "silence_ratio": round(silence_ratio, 4),
+        "clipping_ratio": round(clipping_ratio, 4),
+        "zcr_std": round(zcr_std, 5),
+    }
 
 
 def inspect_wav_offline(
     wav_bytes: bytes,
     stt_backend: Optional[STTBackend] = None,
 ) -> AudioInspectionInfo:
-    """Validate WAV header bounds safely offline and transcribe if local STT is configured."""
+    """Validate WAV header bounds safely offline, extract acoustic metrics, and run optional STT."""
     if not wav_bytes or len(wav_bytes) > MAX_AUDIO_BYTES:
         raise AudioValidationError("Audio payload must be non-empty and <= 15 MB.")
     if not (wav_bytes.startswith(b"RIFF") and b"WAVE" in wav_bytes[:16]):
@@ -90,16 +134,19 @@ def inspect_wav_offline(
             frames = wf.getnframes()
             rate = wf.getframerate()
             channels = wf.getnchannels()
+            sample_width = wf.getsampwidth()
             if rate <= 0:
                 raise AudioValidationError("Invalid WAV sample rate.")
             duration = frames / float(rate)
             if duration > MAX_WAV_DURATION_SECONDS:
                 raise AudioValidationError("Audio duration exceeds 10-minute safety cap.")
+            raw_frames = wf.readframes(frames)
     except AudioValidationError:
         raise
     except Exception as exc:
         raise AudioValidationError(f"Malformed WAV file: {type(exc).__name__}") from exc
 
+    acoustic_metrics = inspect_wav_acoustic_signals(raw_frames, sample_width, channels)
     backend = stt_backend or UnavailableSTTBackend()
     warnings: List[str] = []
     transcript = ""
@@ -107,7 +154,7 @@ def inspect_wav_offline(
         transcript = backend.transcribe_wav(wav_bytes).strip()
     else:
         warnings.append(
-            "Local speech-to-text (STT) is not installed; audio was validated structurally without transcription."
+            "Local speech-to-text (STT) is not installed; audio was inspected structurally and acoustically without transcription."
         )
 
     return AudioInspectionInfo(
@@ -117,6 +164,7 @@ def inspect_wav_offline(
         transcript=transcript,
         stt_backend=backend.name,
         warnings=warnings,
+        acoustic_metrics=acoustic_metrics,
     )
 
 
@@ -152,10 +200,10 @@ _VOICE_SCAM_RULES: Tuple[Tuple[str, ScamCategory, Severity, float, str, str, str
 
 
 class AudioScamDetector(BaseDetector):
-    """Analyzes phone/voicemail transcripts and WAV metadata for voice-scam indicators."""
+    """Analyzes phone/voicemail transcripts and WAV acoustic heuristics for voice-scam indicators."""
 
     name = "audio_scam_detector"
-    version = "1.0.0"
+    version = "1.1.0"
     supported_inputs = {InputType.AUDIO}
 
     def analyze(self, context: AnalysisContext) -> DetectorResult:
@@ -187,6 +235,36 @@ class AudioScamDetector(BaseDetector):
                         indicator_id=ind_id,
                         snippet=m.group(0)[:240],
                         description=title,
+                    )
+                )
+
+        # Explicitly advisory acoustic anomaly signal (low-weight, never presented as definitive deepfake proof)
+        if audio_info and audio_info.acoustic_metrics:
+            metrics = audio_info.acoustic_metrics
+            if metrics.get("rms_energy", 0.0) > 0.02 and (
+                metrics.get("clipping_ratio", 0.0) > 0.15 or metrics.get("zcr_std", 1.0) < 0.002
+            ):
+                indicators.append(
+                    Indicator(
+                        id="audio_acoustic_anomaly_advisory",
+                        detector=self.name,
+                        category=ScamCategory.SOCIAL_ENGINEERING,
+                        severity=Severity.LOW,
+                        weight=0.18,
+                        title="Advisory: unusual audio waveform clipping or tonal flatness",
+                        explanation=(
+                            "Basic waveform statistics detected extreme clipping or unusually uniform zero-crossing behavior. "
+                            "This is NOT a definitive AI voice-clone detector, only an advisory signal to verify the caller."
+                        ),
+                        recommended_action="Verify unexpected callers by hanging up and calling back on a known trusted number.",
+                    )
+                )
+                evidence.append(
+                    EvidenceItem(
+                        detector=self.name,
+                        indicator_id="audio_acoustic_anomaly_advisory",
+                        snippet=f"rms={metrics.get('rms_energy')}, clip={metrics.get('clipping_ratio')}, zcr_std={metrics.get('zcr_std')}",
+                        description="Heuristic PCM WAV signal measurements.",
                     )
                 )
 

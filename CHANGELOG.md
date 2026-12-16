@@ -3,6 +3,10 @@
 ## [0.4.0] - 2026-12-16 (Milestone 4 Global Ecosystem & Enterprise)
 
 ### Added
+- Real local screenshot OCR via `RapidOCRBackend` (`rapidocr-onnxruntime`) verified end-to-end on rendered PNGs without external `tesseract`.
+- Compact local neural classifier `models/artifacts/osd_text_mlp_v1.onnx` trained on disjoint 50-sample `synthetic_train_v1.jsonl` with real CPU `ONNXProvider` inference and pinned SHA-256 verification, plus local-only `HFTransformersProvider` loading (`trust_remote_code=False`).
+- Asymmetric Ed25519 indicator signing/verification (`protocol/signing.py`) and constant-time `X-OSD-Moderator-Token` authentication on community review/revoke routes (`api/app.py`).
+- Offline PCM WAV acoustic signal heuristics (`detectors/audio_scam.py`), provider comparison benchmark (`benchmarks/compare_providers.py`), extension manifest permission tests, and headless Chrome Playwright E2E suite (`tests/e2e_web_playwright.py`).
 - Read-only TAXII 2.1 discovery & STIX 2.1 collection endpoints (`api/taxii.py`), MISP Event exchange (`protocol/misp_exchange.py`), and HMAC-SHA256 indicator signing/verification (`protocol/signing.py`).
 - Moderated community threat-intel store (`core/community.py`) with anti-PII validation, protected official-domain anti-poisoning guard, quorum=2 review workflow, and indicator revocation.
 - Optional PostgreSQL store (`core/storage_postgres.py`) and SIEM CEF/JSON alert exporter (`examples/enterprise/siem_cef_exporter.py`).

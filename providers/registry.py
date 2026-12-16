@@ -79,6 +79,23 @@ class ModelRegistry:
                 limitations=["Trained on small synthetic corpus; advisory only and uncalibrated."],
             )
         )
+        sha_file = Path(__file__).resolve().parent.parent / "models" / "artifacts" / "osd_text_mlp_v1.sha256"
+        onnx_sha = sha_file.read_text(encoding="utf-8").strip() if sha_file.exists() else None
+        self.register(
+            ModelSpec(
+                model_id="osd-text-mlp-v1",
+                name="OpenScamDefense Local ONNX Text MLP",
+                version="1.0.0",
+                provider=ProviderKind.ONNX,
+                license="Apache-2.0",
+                sha256=onnx_sha,
+                min_ram_gb=0.2,
+                languages=["en", "es", "fr", "de", "pt", "id"],
+                trust_remote_code=False,
+                description="CPU-only quantized-footprint ONNX MLP trained on disjoint synthetic fixtures.",
+                limitations=["Trained on small synthetic corpus; advisory only and uncalibrated."],
+            )
+        )
         self.register(
             ModelSpec(
                 model_id="ealvaradob/bert-finetuned-phishing",

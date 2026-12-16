@@ -15,7 +15,11 @@ This file tracks code dependencies, evaluation datasets, and planned optional mo
 | `rich` | MIT | Accessible terminal output formatting |
 | `idna` | BSD-3-Clause | IDNA / Punycode domain decoding |
 | `psutil` | BSD-3-Clause | CPU/RAM compatibility & benchmark resource checks |
-| `httpx` | BSD-3-Clause | TestClient transport & optional local Ollama HTTP client |
+| `httpx` | BSD-3-Clause | TestClient transport, Python SDK & optional local Ollama HTTP client |
+| `onnxruntime` / `onnx` | MIT / Apache-2.0 | Local CPU neural classifier inference & ONNX export |
+| `rapidocr-onnxruntime` | Apache-2.0 | Local CPU ONNX screenshot OCR engine |
+| `cryptography` | Apache-2.0 / BSD-3-Clause | Ed25519 asymmetric threat-indicator signing & verification |
+| `playwright` (dev/test) | Apache-2.0 | Real headless Chrome UI E2E verification |
 
 ## 2. Web Frontend Dependencies (`web/`)
 
@@ -35,8 +39,9 @@ This file tracks code dependencies, evaluation datasets, and planned optional mo
 | SpamShield Dataset | CC-BY-4.0 | Evaluated in `RESEARCH.md` for future multilingual work (requires attribution) |
 | UCI SMS Spam Collection | Academic / mixed sub-corpora | **Not bundled**; research reference only due to sub-corpus licensing caveats |
 
-## 4. Planned Optional ML Models (Not Bundled in MVP)
+## 4. Bundled & Optional ML Models
 
 | Model | License | Policy |
 | :--- | :--- | :--- |
-| `ealvaradob/bert-finetuned-phishing` | Apache-2.0 | Candidate optional model for M2 (`trust_remote_code=False`, SHA-256 verified) |
+| `models/artifacts/osd_text_mlp_v1.onnx` | Apache-2.0 | Bundled 0.5 MB CPU ONNX MLP trained on disjoint `synthetic_train_v1.jsonl` (pinned SHA-256 verified) |
+| `ealvaradob/bert-finetuned-phishing` | Apache-2.0 | Optional M2/M3 candidate (`local_files_only=True`, `trust_remote_code=False`) |

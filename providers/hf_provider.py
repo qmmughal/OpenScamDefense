@@ -1,8 +1,9 @@
-"""Optional Hugging Face Transformers provider enforcing trust_remote_code=False."""
+"""Optional Hugging Face Transformers provider enforcing trust_remote_code=False and local-only loading."""
 
 from __future__ import annotations
 
 import importlib.util
+import sys
 from typing import Dict, Optional
 
 from openscamdefense.providers.base import (
@@ -35,9 +36,11 @@ class HFTransformersProvider(BaseModelProvider):
         self.local_only = local_only
         self.trust_remote_code = False
         self.enabled = enabled
+        self._tokenizer = None
+        self._model = None
 
     def status(self) -> ProviderStatus:
-        has_tf = importlib.util.find_spec("transformers") is not None
+        has_tf = "transformers" in sys.modules or importlib.util.find_spec("transformers") is not None
         if not has_tf:
             return ProviderStatus(
                 name=self.name,
@@ -65,6 +68,27 @@ class HFTransformersProvider(BaseModelProvider):
             details="Local-only Hugging Face inference enabled with trust_remote_code=False.",
         )
 
+    def _load_local(self) -> None:
+        if self._tokenizer is not None and self._model is not None:
+            return
+        from transformers import (  # type: ignore[import-not-found]
+            AutoModelForSequenceClassification,
+            AutoTokenizer,
+        )
+
+        # Hard security invariant: never execute untrusted remote model code
+        self._tokenizer = AutoTokenizer.from_pretrained(
+            self.model_id,
+            local_files_only=self.local_only,
+            trust_remote_code=False,
+        )
+        self._model = AutoModelForSequenceClassification.from_pretrained(
+            self.model_id,
+            local_files_only=self.local_only,
+            trust_remote_code=False,
+        )
+        self._model.eval()
+
     def predict(self, text: str, metadata: Optional[Dict[str, str]] = None) -> ProviderPrediction:
         st = self.status()
         if not st.available:
@@ -73,9 +97,31 @@ class HFTransformersProvider(BaseModelProvider):
                 model_id=self.model_id,
                 warnings=[st.details],
             )
-        # Execution intentionally gated behind explicit local_files_only=True in M2
-        return ProviderPrediction(
-            provider_name=self.name,
-            model_id=self.model_id,
-            warnings=["Local model weights not loaded in MVP rule-only baseline."],
-        )
+        try:
+            import torch
+
+            self._load_local()
+            encoded = self._tokenizer(
+                text,
+                return_tensors="pt",
+                truncation=True,
+                max_length=512,
+            )
+            with torch.no_grad():
+                outputs = self._model(**encoded)
+                probs = torch.softmax(outputs.logits, dim=-1)[0]
+                scam_prob = float(probs[-1].item()) if probs.numel() >= 2 else float(probs[0].item())
+            score = round(max(0.0, min(100.0, scam_prob * 100.0)), 1)
+            return ProviderPrediction(
+                provider_name=self.name,
+                model_id=self.model_id,
+                advisory_score=score,
+                label="scam_signal" if score >= 55.0 else "low_signal",
+                rationale="Local Hugging Face Transformers sequence classification advisory.",
+            )
+        except Exception as exc:
+            return ProviderPrediction(
+                provider_name=self.name,
+                model_id=self.model_id,
+                warnings=[f"Hugging Face local inference unavailable: {type(exc).__name__}"],
+            )

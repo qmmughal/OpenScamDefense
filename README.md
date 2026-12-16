@@ -7,10 +7,10 @@
 
 ## Implemented Capabilities (Milestones 1–4)
 
-- **Core Offline Detection Engine:** Text scam detection (11+ scam categories + prompt-injection & obfuscation checks), strictly zero-network URL/homograph/typosquatting analysis, RFC 5322 `.eml` email header & HTML anchor mismatch detection, OpenCV QR payload extraction & bounded image inspection, and voice-scam transcript analysis.
-- **Multilingual & Local ML:** 10-language scam cues (`en`, `es`, `fr`, `de`, `pt`, `ar`, `ur`, `hi`, `id`, `ru`), localized safety notices, and a CPU-only local Naive Bayes classifier (`providers/local_statistical.py`) alongside `ModelRegistry` (`trust_remote_code=False`, SHA-256 verification).
-- **Developer & Browser Ecosystem:** FastAPI REST backend (`/docs`), Click/Rich CLI (`openscamdefense`), accessible React + TypeScript PWA (`web/`), Python SDK (`sdk/python/`), zero-dependency TypeScript SDK (`sdk/typescript/`), Chrome/Edge MV3 & Firefox extensions (`browser-extension/`), and Hugging Face Space & dataset validator (`datasets/validate_dataset.py`).
-- **Threat Intelligence & Enterprise:** STIX 2.1 bundles, read-only TAXII 2.1 endpoints (`/taxii2/`), MISP Event exchange, HMAC-SHA256 indicator signing, moderated community anti-poisoning store (`core/community.py`), SIEM CEF/JSON exporter (`examples/enterprise/siem_cef_exporter.py`), and optional PostgreSQL store (`core/storage_postgres.py`).
+- **Core Offline Detection Engine:** Text scam detection (11+ scam categories + prompt-injection & obfuscation checks), strictly zero-network URL/homograph/typosquatting analysis, RFC 5322 `.eml` email header & HTML anchor mismatch detection, OpenCV QR payload extraction + real local ONNX OCR (`RapidOCRBackend` via `rapidocr-onnxruntime`), and voice-scam transcript + WAV acoustic heuristic inspection.
+- **Multilingual & Local ML:** 10-language scam cues (`en`, `es`, `fr`, `de`, `pt`, `ar`, `ur`, `hi`, `id`, `ru`), localized safety notices, CPU-only Naive Bayes (`LocalStatisticalProvider`), and a verified 0.5 MB neural ONNX classifier (`osd_text_mlp_v1.onnx`) alongside `ModelRegistry` (`trust_remote_code=False`, SHA-256 verification).
+- **Developer & Browser Ecosystem:** FastAPI REST backend (`/docs`), Click/Rich CLI (`openscamdefense`), accessible React + TypeScript PWA (`web/`, verified with Playwright headless Chrome E2E), Python SDK (`sdk/python/`), zero-dependency TypeScript SDK (`sdk/typescript/`), Chrome/Edge MV3 & Firefox extensions (`browser-extension/`), and Hugging Face Space & dataset validator (`datasets/validate_dataset.py`).
+- **Threat Intelligence & Enterprise:** STIX 2.1 bundles, read-only TAXII 2.1 endpoints (`/taxii2/`), MISP Event exchange, HMAC-SHA256 & Ed25519 asymmetric indicator signing, token-authenticated & quorum-moderated community anti-poisoning store (`core/community.py`), SIEM CEF/JSON exporter (`examples/enterprise/siem_cef_exporter.py`), and optional PostgreSQL store (`core/storage_postgres.py`).
 
 ## 5-Minute Quickstart
 
@@ -46,10 +46,10 @@ npm run dev
 
 ## Observed `OpenScamBench` Synthetic Results
 
-- **`synthetic_eval_v1.jsonl` (64 samples — 44 scam, 20 legitimate):** `Accuracy: 1.0000`, `F1: 1.0000`, `Legitimate FPR: 0.0000`, `Mean latency: 0.220 ms`, `P95: 0.465 ms`, `RSS: 62.58 MB` ([latest_report.md](benchmarks/results/latest_report.md)).
-- **`synthetic_eval_v2.jsonl` (40 multimodal & 10-language samples — text, URL, `.eml`, QR):** `Accuracy: 1.0000`, `F1: 1.0000`, `Legitimate FPR: 0.0000`, `Mean latency: 1.723 ms`, `P95: 11.757 ms`, `RSS: 67.67 MB` ([latest_report_v2.md](benchmarks/results/latest_report_v2.md)).
+- **`synthetic_eval_v1.jsonl` (64 samples — 44 scam, 20 legitimate):** `RuleOnlyProvider` & `LocalStatisticalProvider` achieved `Accuracy: 1.0000`, `F1: 1.0000`, `FPR: 0.0000`; `ONNXProvider` (`osd_text_mlp_v1.onnx`) achieved `Accuracy: 0.9844`, `F1: 0.9888`, `FPR: 0.0500` ([model_comparison.md](benchmarks/results/model_comparison.md)).
+- **`synthetic_eval_v2.jsonl` (40 multimodal & 10-language samples — text, URL, `.eml`, QR):** All three local providers achieved `Accuracy: 1.0000`, `F1: 1.0000`, `FPR: 0.0000` ([latest_report_v2.md](benchmarks/results/latest_report_v2.md)).
 
-*Note:* Both synthetic suites measure baseline coverage across known authored scam patterns and hard-negative legitimate messages; real-world unseen scam distributions will exhibit lower recall, and optional host runtimes (`pytesseract`/`easyocr`, local STT, `onnxruntime`, `transformers`, `psycopg`) are required for raw image OCR, raw audio transcription, neural inference, and PostgreSQL storage.
+*Note:* Both synthetic suites measure baseline coverage across known authored patterns and hard-negative legitimate messages; real-world unseen scam distributions will exhibit lower recall, and raw audio transcription, neural Hugging Face transformer weights, and PostgreSQL drivers remain optional host dependencies.
 
 ## Documentation
 

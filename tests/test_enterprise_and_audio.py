@@ -33,6 +33,21 @@ def _make_silence_wav(duration_sec: float = 0.2, rate: int = 8000) -> bytes:
     return buf.getvalue()
 
 
+def _make_clipped_flat_tone_wav(duration_sec: float = 0.3, rate: int = 8000) -> bytes:
+    import numpy as np
+
+    t = np.linspace(0.0, duration_sec, int(duration_sec * rate), endpoint=False)
+    samples = np.clip(np.sin(2.0 * np.pi * 440.0 * t) * 1.8, -1.0, 1.0)
+    pcm = (samples * 32767.0).astype(np.int16)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(rate)
+        wf.writeframes(pcm.tobytes())
+    return buf.getvalue()
+
+
 class _FakeCursor:
     def __init__(self, rows_store):
         self._store = rows_store
@@ -100,6 +115,13 @@ class TestEnterpriseAndAudio(unittest.TestCase):
 
         with self.assertRaises(AudioValidationError):
             inspect_wav_offline(b"not-a-wav")
+
+    def test_audio_wav_acoustic_anomaly_advisory(self) -> None:
+        pipeline = DetectionPipeline()
+        clipped_wav = _make_clipped_flat_tone_wav()
+        res = pipeline.analyze_audio_transcript("", wav_bytes=clipped_wav)
+        self.assertIn("audio_acoustic_anomaly_advisory", {i.id for i in res.indicators})
+        self.assertEqual(res.risk_category, RiskCategory.LOW)
 
     def test_siem_cef_and_json_export_redacts_pii(self) -> None:
         pipeline = DetectionPipeline()

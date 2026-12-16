@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { analyzeTextLocal, analyzeUrlLocal } from "../src/local_analyzer.js";
+
+const EXT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("analyzeUrlLocal detects impersonation and dangerous schemes", () => {
   const fakePaypal = analyzeUrlLocal("https://paypa1-verify.xyz/signin");
@@ -22,4 +27,16 @@ test("analyzeTextLocal detects gift cards and prompt injection", () => {
 
   const normal = analyzeTextLocal("See you at lunch tomorrow at noon!");
   assert.equal(normal.riskCategory, "low");
+});
+
+test("manifests enforce minimal permissions and zero history collection", () => {
+  for (const manifestName of ["manifest.json", "manifest.firefox.json"]) {
+    const manifestPath = path.join(EXT_ROOT, manifestName);
+    const data = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    assert.deepEqual(data.permissions, ["activeTab", "contextMenus", "storage"]);
+    assert.equal(data.host_permissions, undefined);
+    assert.ok(fs.existsSync(path.join(EXT_ROOT, data.action.default_popup)));
+    const bgPath = data.background.service_worker || data.background.scripts[0];
+    assert.ok(fs.existsSync(path.join(EXT_ROOT, bgPath)));
+  }
 });

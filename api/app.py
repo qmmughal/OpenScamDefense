@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import hmac
+import json
 import os
 import time
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Deque, Dict, List, Literal, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -66,8 +68,11 @@ class AudioTranscriptPayload(BaseModel):
 
 
 class ReviewPayload(BaseModel):
-    reviewer_id: str = Field(..., min_length=2, max_length=80)
     decision: Literal["approve", "reject"]
+    reviewer_id: Optional[str] = Field(
+        default=None,
+        description="Deprecated: authenticated moderator ID is derived from X-OSD-Moderator-Token.",
+    )
 
 
 class RevokePayload(BaseModel):
@@ -109,10 +114,50 @@ def _format_markdown_report(result: AnalysisResult) -> str:
     return "\n".join(lines)
 
 
+def _load_moderator_tokens_from_env() -> Dict[str, str]:
+    raw = os.environ.get("OSD_MODERATOR_TOKENS", "").strip()
+    if not raw:
+        return {}
+    if raw.startswith("{"):
+        parsed = json.loads(raw)
+        return {str(k): str(v) for k, v in parsed.items() if k and v}
+    tokens: Dict[str, str] = {}
+    for pair in raw.split(","):
+        if ":" in pair:
+            tok, mod_id = pair.split(":", 1)
+            if tok.strip() and mod_id.strip():
+                tokens[tok.strip()] = mod_id.strip()
+    return tokens
+
+
+def _authenticate_moderator(
+    token: Optional[str],
+    configured_tokens: Dict[str, str],
+) -> str:
+    if not configured_tokens:
+        raise HTTPException(
+            status_code=503,
+            detail="Community moderation is disabled: no moderator tokens configured.",
+        )
+    if not token:
+        raise HTTPException(
+            status_code=401,
+            detail="Missing X-OSD-Moderator-Token header.",
+        )
+    for known_token, mod_id in configured_tokens.items():
+        if hmac.compare_digest(token, known_token):
+            return mod_id
+    raise HTTPException(
+        status_code=401,
+        detail="Invalid moderator token.",
+    )
+
+
 def create_app(
     db_path: Optional[Path] = None,
     community_db_path: Optional[Path] = None,
     rate_limit_per_min: int = 60,
+    moderator_tokens: Optional[Dict[str, str]] = None,
 ) -> FastAPI:
     """Create and configure the OpenScamDefense FastAPI application."""
     store = SQLiteAnalysisStore(db_path=db_path)
@@ -121,6 +166,11 @@ def create_app(
     community_store = CommunityReportStore(db_path=community_db_path)
     pipeline = DetectionPipeline(store=store)
     registry = ModelRegistry()
+    active_moderator_tokens = (
+        dict(moderator_tokens)
+        if moderator_tokens is not None
+        else _load_moderator_tokens_from_env()
+    )
 
     app = FastAPI(
         title="OpenScamDefense API",
@@ -363,11 +413,16 @@ def create_app(
         response_model=CommunityReportRecord,
         tags=["community"],
     )
-    def review_community_report(report_id: str, payload: ReviewPayload) -> CommunityReportRecord:
+    def review_community_report(
+        report_id: str,
+        payload: ReviewPayload,
+        x_osd_moderator_token: Optional[str] = Header(default=None),
+    ) -> CommunityReportRecord:
+        moderator_id = _authenticate_moderator(x_osd_moderator_token, active_moderator_tokens)
         try:
             return community_store.review(
                 report_id=report_id,
-                reviewer_id=payload.reviewer_id,
+                reviewer_id=moderator_id,
                 decision=payload.decision,
             )
         except ModerationError as exc:
@@ -378,7 +433,12 @@ def create_app(
         response_model=CommunityReportRecord,
         tags=["community"],
     )
-    def revoke_community_report(report_id: str, payload: RevokePayload) -> CommunityReportRecord:
+    def revoke_community_report(
+        report_id: str,
+        payload: RevokePayload,
+        x_osd_moderator_token: Optional[str] = Header(default=None),
+    ) -> CommunityReportRecord:
+        _authenticate_moderator(x_osd_moderator_token, active_moderator_tokens)
         try:
             return community_store.revoke(report_id=report_id, reason=payload.reason)
         except ModerationError as exc:
