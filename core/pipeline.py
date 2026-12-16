@@ -19,6 +19,11 @@ from openscamdefense.core.security import (
     sanitize_url_input,
 )
 from openscamdefense.core.storage import SQLiteAnalysisStore
+from openscamdefense.detectors.audio_scam import (
+    AudioScamDetector,
+    STTBackend,
+    inspect_wav_offline,
+)
 from openscamdefense.detectors.base import AnalysisContext, BaseDetector
 from openscamdefense.detectors.email_analyzer import EmailDetector, parse_email_offline
 from openscamdefense.detectors.qr_and_image import (
@@ -49,6 +54,7 @@ class DetectionPipeline:
                 OfflineURLDetector(),
                 EmailDetector(),
                 QRAndImageDetector(),
+                AudioScamDetector(),
             ]
         )
         self.provider: BaseModelProvider = provider or RuleOnlyProvider()
@@ -256,3 +262,31 @@ class DetectionPipeline:
             save_to_history=save_to_history,
             input_type=InputType.QR,
         )
+
+    def analyze_audio_transcript(
+        self,
+        transcript: str,
+        wav_bytes: Optional[bytes] = None,
+        stt_backend: Optional[STTBackend] = None,
+        language_hint: Optional[str] = None,
+        save_to_history: bool = False,
+    ) -> AnalysisResult:
+        """Inspect a call/voicemail transcript (and optional bounded WAV audio) offline."""
+        started = time.perf_counter()
+        audio_info = inspect_wav_offline(wav_bytes, stt_backend=stt_backend) if wav_bytes else None
+        combined = transcript.strip()
+        if audio_info and audio_info.transcript:
+            combined = f"{combined}\n{audio_info.transcript}".strip()
+
+        raw_text = sanitize_text(combined[:49_000]) if combined else ""
+        extracted_urls = extract_urls_safely(raw_text) if raw_text else []
+        context = AnalysisContext(
+            input_type=InputType.AUDIO,
+            raw_text=raw_text,
+            normalized_text=" ".join(raw_text.split()),
+            extracted_urls=extracted_urls,
+            language_hint=language_hint,
+            metadata={"audio_info": audio_info} if audio_info else {},
+        )
+        preview = f"Audio transcript ({len(raw_text)} chars)"
+        return self._run_context(context, preview, save_to_history, started)

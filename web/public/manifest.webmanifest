@@ -1,0 +1,9 @@
+{
+  "name": "OpenScamDefense",
+  "short_name": "ScamDefense",
+  "description": "Local-first, privacy-preserving scam and phishing risk checker.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#1d4ed8"
+}

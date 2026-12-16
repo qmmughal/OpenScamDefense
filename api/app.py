@@ -14,6 +14,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from openscamdefense import __version__
+from openscamdefense.api.taxii import create_taxii_router
+from openscamdefense.core.community import (
+    CommunityReportRecord,
+    CommunityReportStatus,
+    CommunityReportStore,
+    CommunityReportSubmission,
+    ModerationError,
+)
 from openscamdefense.core.models import (
     AnalysisRequest,
     AnalysisResult,
@@ -49,6 +57,21 @@ class EmailAnalyzePayload(BaseModel):
     raw_email: str = Field(..., min_length=5, max_length=250_000)
     language_hint: Optional[str] = Field(default=None, max_length=16)
     save_to_history: bool = False
+
+
+class AudioTranscriptPayload(BaseModel):
+    transcript: str = Field(..., min_length=5, max_length=50_000)
+    language_hint: Optional[str] = Field(default=None, max_length=16)
+    save_to_history: bool = False
+
+
+class ReviewPayload(BaseModel):
+    reviewer_id: str = Field(..., min_length=2, max_length=80)
+    decision: Literal["approve", "reject"]
+
+
+class RevokePayload(BaseModel):
+    reason: str = Field(..., min_length=5, max_length=300)
 
 
 def _format_markdown_report(result: AnalysisResult) -> str:
@@ -88,10 +111,14 @@ def _format_markdown_report(result: AnalysisResult) -> str:
 
 def create_app(
     db_path: Optional[Path] = None,
+    community_db_path: Optional[Path] = None,
     rate_limit_per_min: int = 60,
 ) -> FastAPI:
     """Create and configure the OpenScamDefense FastAPI application."""
     store = SQLiteAnalysisStore(db_path=db_path)
+    if community_db_path is None and db_path is not None:
+        community_db_path = Path(db_path).parent / "community.db"
+    community_store = CommunityReportStore(db_path=community_db_path)
     pipeline = DetectionPipeline(store=store)
     registry = ModelRegistry()
 
@@ -305,6 +332,59 @@ def create_app(
             media_type="application/json",
             headers={"Content-Disposition": f'attachment; filename="{analysis_id}.json"'},
         )
+
+    @app.post("/api/v1/analyze/audio-transcript", response_model=AnalysisResult, tags=["analysis"])
+    def analyze_audio_transcript(payload: AudioTranscriptPayload) -> AnalysisResult:
+        try:
+            return pipeline.analyze_audio_transcript(
+                transcript=payload.transcript,
+                language_hint=payload.language_hint,
+                save_to_history=payload.save_to_history,
+            )
+        except (InputValidationError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/community/reports", response_model=CommunityReportRecord, tags=["community"])
+    def submit_community_report(payload: CommunityReportSubmission) -> CommunityReportRecord:
+        try:
+            return community_store.submit(payload)
+        except (ModerationError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get("/api/v1/community/reports", response_model=List[CommunityReportRecord], tags=["community"])
+    def list_community_reports(
+        status: Optional[CommunityReportStatus] = Query(default=None),
+        limit: int = Query(default=100, ge=1, le=200),
+    ) -> List[CommunityReportRecord]:
+        return community_store.list_reports(status=status, limit=limit)
+
+    @app.post(
+        "/api/v1/community/reports/{report_id}/review",
+        response_model=CommunityReportRecord,
+        tags=["community"],
+    )
+    def review_community_report(report_id: str, payload: ReviewPayload) -> CommunityReportRecord:
+        try:
+            return community_store.review(
+                report_id=report_id,
+                reviewer_id=payload.reviewer_id,
+                decision=payload.decision,
+            )
+        except ModerationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post(
+        "/api/v1/community/reports/{report_id}/revoke",
+        response_model=CommunityReportRecord,
+        tags=["community"],
+    )
+    def revoke_community_report(report_id: str, payload: RevokePayload) -> CommunityReportRecord:
+        try:
+            return community_store.revoke(report_id=report_id, reason=payload.reason)
+        except ModerationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    app.include_router(create_taxii_router(community_store.export_verified_indicators))
 
     return app
 

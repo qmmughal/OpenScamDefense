@@ -1,0 +1,8 @@
+{
+  "appId": "org.openscamdefense.app",
+  "appName": "OpenScamDefense",
+  "webDir": "../web/dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

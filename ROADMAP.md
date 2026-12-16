@@ -34,9 +34,9 @@
 - [x] Hugging Face model cards, dataset governance validator, and Gradio Space scaffolding (`models/`, `datasets/`, `huggingface/space/`)
 - [x] Reproducible multimodal `OpenScamBench v2` (`benchmarks/datasets/synthetic_eval_v2.jsonl`)
 
-## Milestone 4 — Global Threat Intelligence Ecosystem (Planned)
+## Milestone 4 — Global Threat Intelligence Ecosystem (Completed in `0.4.0`)
 
-- [ ] Federated STIX 2.1 / TAXII 2.1 & MISP connector services
-- [ ] Moderated community indicator submission workflow with cryptographic signing, quorum review & anti-poisoning defenses
-- [ ] Optional PostgreSQL multi-user persistence adapter
-- [ ] Mobile companion apps & audio/deepfake scam risk indicators (opt-in local processing)
+- [x] Threat intelligence exchange: STIX 2.1 / TAXII 2.1 read-only endpoints (`api/taxii.py`), MISP Event exchange (`protocol/misp_exchange.py`), and HMAC-SHA256 signing (`protocol/signing.py`)
+- [x] Moderated community indicator workflow with anti-PII, protected-domain anti-poisoning guard, quorum=2 review, and revocation (`core/community.py`)
+- [x] Optional PostgreSQL multi-user persistence adapter (`core/storage_postgres.py`) & SIEM CEF/JSON exporter (`examples/enterprise/siem_cef_exporter.py`)
+- [x] Mobile companion PWA manifest/service worker (`web/public/`) & Capacitor scaffold (`mobile/`) + audio/voicemail transcript scam analyzer (`detectors/audio_scam.py`)

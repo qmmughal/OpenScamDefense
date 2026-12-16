@@ -5,14 +5,14 @@
 > [!IMPORTANT]
 > **Safety & Limitations Notice:** OpenScamDefense is a defensive risk-assessment tool. A **LOW** risk assessment is **never** a guarantee of safety, and numeric risk scores (`0–100`) are uncalibrated heuristic indices—not calibrated probabilities. Always verify unexpected requests through an official channel you look up independently.
 
-## Key Principles
+## Implemented Capabilities (Milestones 1–4)
 
-- **Zero Mandatory Cloud APIs or Telemetry:** Runs offline on CPU using deterministic rules and structural URL analysis by default.
-- **Strictly Defensive:** Suspicious URLs are analyzed purely offline—never visited, crawled, or resolved.
-- **Explainable by Design:** Every result reports detected indicators, exact evidence snippets, detector versions, uncertainty level, recommended defensive actions, and limitations.
-- **Privacy First:** Anonymous usage with zero registration; local history storage is opt-in and deletable at any time.
+- **Core Offline Detection Engine:** Text scam detection (11+ scam categories + prompt-injection & obfuscation checks), strictly zero-network URL/homograph/typosquatting analysis, RFC 5322 `.eml` email header & HTML anchor mismatch detection, OpenCV QR payload extraction & bounded image inspection, and voice-scam transcript analysis.
+- **Multilingual & Local ML:** 10-language scam cues (`en`, `es`, `fr`, `de`, `pt`, `ar`, `ur`, `hi`, `id`, `ru`), localized safety notices, and a CPU-only local Naive Bayes classifier (`providers/local_statistical.py`) alongside `ModelRegistry` (`trust_remote_code=False`, SHA-256 verification).
+- **Developer & Browser Ecosystem:** FastAPI REST backend (`/docs`), Click/Rich CLI (`openscamdefense`), accessible React + TypeScript PWA (`web/`), Python SDK (`sdk/python/`), zero-dependency TypeScript SDK (`sdk/typescript/`), Chrome/Edge MV3 & Firefox extensions (`browser-extension/`), and Hugging Face Space & dataset validator (`datasets/validate_dataset.py`).
+- **Threat Intelligence & Enterprise:** STIX 2.1 bundles, read-only TAXII 2.1 endpoints (`/taxii2/`), MISP Event exchange, HMAC-SHA256 indicator signing, moderated community anti-poisoning store (`core/community.py`), SIEM CEF/JSON exporter (`examples/enterprise/siem_cef_exporter.py`), and optional PostgreSQL store (`core/storage_postgres.py`).
 
-## 5-Minute Quickstart (Milestone 1 MVP)
+## 5-Minute Quickstart
 
 ### 1. Install Python Backend & CLI
 
@@ -21,23 +21,22 @@ python -m venv --system-site-packages .venv
 .\.venv\Scripts\python.exe -m pip install -e . --no-build-isolation --no-deps
 ```
 
-### 2. Analyze Suspicious Text or URL via CLI
+### 2. Run CLI & Benchmarks
 
 ```powershell
 .\.venv\Scripts\openscamdefense.exe analyze-text "URGENT: Your bank account is suspended. Verify at http://93.184.216.34/login"
 .\.venv\Scripts\openscamdefense.exe analyze-url "https://paypa1-security-verify.xyz/signin"
-.\.venv\Scripts\openscamdefense.exe benchmark --output-md benchmarks/results/latest_report.md
+.\.venv\Scripts\openscamdefense.exe models list
+.\.venv\Scripts\openscamdefense.exe benchmark --dataset benchmarks/datasets/synthetic_eval_v2.jsonl
 ```
 
-### 3. Start the Local REST API
+### 3. Start Local REST API & Web PWA
 
 ```powershell
 .\.venv\Scripts\openscamdefense.exe serve --host 127.0.0.1 --port 8000
 ```
 
-Interactive OpenAPI documentation is available at `http://127.0.0.1:8000/docs`.
-
-### 4. Start the Accessible Web Application
+In another terminal:
 
 ```powershell
 cd web
@@ -45,22 +44,12 @@ npm install
 npm run dev
 ```
 
-### 5. Docker Compose Deployment
+## Observed `OpenScamBench` Synthetic Results
 
-```powershell
-docker compose -f deployment/docker-compose.yml up --build
-```
+- **`synthetic_eval_v1.jsonl` (64 samples — 44 scam, 20 legitimate):** `Accuracy: 1.0000`, `F1: 1.0000`, `Legitimate FPR: 0.0000`, `Mean latency: 0.220 ms`, `P95: 0.465 ms`, `RSS: 62.58 MB` ([latest_report.md](benchmarks/results/latest_report.md)).
+- **`synthetic_eval_v2.jsonl` (40 multimodal & 10-language samples — text, URL, `.eml`, QR):** `Accuracy: 1.0000`, `F1: 1.0000`, `Legitimate FPR: 0.0000`, `Mean latency: 1.723 ms`, `P95: 11.757 ms`, `RSS: 67.67 MB` ([latest_report_v2.md](benchmarks/results/latest_report_v2.md)).
 
-## Observed Milestone 1 Baseline (`OpenScamBench`)
-
-On the bundled 64-sample synthetic evaluation suite ([synthetic_eval_v1.jsonl](benchmarks/datasets/synthetic_eval_v1.jsonl) — 44 synthetic scams, 20 legitimate hard-negatives; see [latest_report.md](benchmarks/results/latest_report.md)):
-
-- **Precision / Recall / F1:** `1.0000` / `1.0000` / `1.0000` (`TP=44, FP=0, TN=20, FN=0`)
-- **Legitimate False-Positive Rate:** `0.0000`
-- **Mean / P95 Latency:** `0.203 ms` / `0.459 ms`
-- **Process RSS Memory:** `46.06 MB`
-
-*Note:* This synthetic suite evaluates baseline coverage across known scam categories, homographs, prompt-injection attempts, and hard-negative legitimate notices; real-world unseen scam distributions will show lower recall until Milestone 2 ML models and expanded corpora are integrated.
+*Note:* Both synthetic suites measure baseline coverage across known authored scam patterns and hard-negative legitimate messages; real-world unseen scam distributions will exhibit lower recall, and optional host runtimes (`pytesseract`/`easyocr`, local STT, `onnxruntime`, `transformers`, `psycopg`) are required for raw image OCR, raw audio transcription, neural inference, and PostgreSQL storage.
 
 ## Documentation
 

@@ -14,8 +14,8 @@
 | False-Negative Rate | 0.0000 |
 | Adversarial Recall | 1.0 |
 | Multilingual Scam Recall | 1.0 |
-| Latency (Mean / P50 / P95 ms) | 1.946 / 0.151 / 11.999 ms |
-| Process RSS Memory | 67.32 MB |
+| Latency (Mean / P50 / P95 ms) | 1.723 / 0.151 / 11.757 ms |
+| Process RSS Memory | 67.67 MB |
 
 ## Per-Category Accuracy
 
