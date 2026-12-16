@@ -2,7 +2,7 @@
 title: OpenScamDefense
 emoji: 🛡️
 colorFrom: blue
-colorTo: slate
+colorTo: gray
 sdk: static
 app_file: index.html
 license: apache-2.0
