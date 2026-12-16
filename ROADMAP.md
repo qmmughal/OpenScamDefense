@@ -25,12 +25,14 @@
 - [x] Expanded multilingual rule packs (10 languages: EN, ES, FR, DE, PT, AR, UR, HI, ID, RU) + localized defensive tips (`core/i18n.py`)
 - [x] Web UI Email & Screenshot/QR tabs, FastAPI multimodal routes, and CLI multimodal/model commands
 
-## Milestone 3 — Developer Adoption & Ecosystem (Planned)
+## Milestone 3 — Developer Adoption & Ecosystem (Completed in `0.3.0`)
 
-- [ ] Standalone PyPI `openscamdefense-sdk` and npm `@openscamdefense/sdk` packages
-- [ ] Chrome / Edge (Manifest V3) and Firefox browser extensions (minimal permissions, no browsing history collection)
-- [ ] Hugging Face ecosystem repositories (model cards, quantized variants, synthetic/privacy-reviewed datasets, interactive demo Space)
-- [ ] Extended `OpenScamBench` multilingual and adversarial stress suites
+- [x] Standalone Python SDK (`sdk/python/` — `openscamdefense-sdk` sync, async & embedded clients)
+- [x] Standalone TypeScript SDK (`sdk/typescript/` — `@openscamdefense/sdk` zero-dependency `fetch` client)
+- [x] Chrome, Edge (MV3) & Firefox browser extensions (`browser-extension/` — minimal permissions, zero browsing history collection)
+- [x] GitHub Actions CI covering Python tests, SDKs, dataset privacy validation, OpenScamBench v1 & v2, extension & Web UI (`.github/workflows/ci.yml`)
+- [x] Hugging Face model cards, dataset governance validator, and Gradio Space scaffolding (`models/`, `datasets/`, `huggingface/space/`)
+- [x] Reproducible multimodal `OpenScamBench v2` (`benchmarks/datasets/synthetic_eval_v2.jsonl`)
 
 ## Milestone 4 — Global Threat Intelligence Ecosystem (Planned)
 

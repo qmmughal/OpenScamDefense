@@ -18,5 +18,8 @@ Tracks component readiness transparently per execution rules. All Milestone 1 MV
 | **FastAPI Backend (`api/`)** | Done | Done | Done | Done | Done | Includes text, URL, email, image/QR, and model-registry endpoints; per-process rate limiter. |
 | **CLI (`cli/`)** | Done | Done | Done | Done | Done | Text & URL analysis in MVP; OCR/EML flags in M2. |
 | **Web UI (`web/`)** | Done | Done | Typecheck + Build | Done | Done | Text & URL forms in MVP; screenshot upload & QR scan in M2; no automated browser E2E tests yet. |
-| **OpenScamBench (`benchmarks/`)** | Done | Done | Done | Done | Done | Synthetic `v1` evaluation suite (64 samples) measures baseline coverage on known patterns, not real-world generalization. |
+| **OpenScamBench (`benchmarks/`)** | Done | Done | Done | Done | Done | Synthetic `v1` (64) & multimodal `v2` (40) suites verified; measures known-pattern baseline, not wild unseen generalization. |
+| **Python & TypeScript SDKs (`sdk/`)** | Done | Done | Done | Done | Done | Tested locally via ASGI/TestClient & mocked fetch; not yet published to PyPI/npm. |
+| **Browser Extension (`browser-extension/`)** | Done | Done | Done | Done | Done | Analyzer unit-tested via `node --test`; manual unpacked loading in Chrome/Edge/Firefox required. |
+| **HF & Dataset Governance (`models/`, `datasets/`, `huggingface/`)** | Done | Done | Done | Done | Done | Privacy/leakage validator & Space scaffold ready; not auto-uploaded to Hugging Face Hub. |
 | **Docker Deployment (`deployment/`)** | Done | Done | Config written | Not run (daemon config restricted) | Done | Container build not executed locally due to Docker config permission error in environment. |

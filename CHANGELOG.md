@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0] - 2026-12-16 (Milestone 3 Developer Adoption & Ecosystem)
+
+### Added
+- Python SDK (`sdk/python/` — `openscamdefense-sdk`) with sync, async, and embedded offline clients.
+- Zero-dependency TypeScript SDK (`sdk/typescript/` — `@openscamdefense/sdk`).
+- Minimal-permission Chrome/Edge MV3 & Firefox browser extension (`browser-extension/`) with zero browsing history collection.
+- Hugging Face model cards, Gradio Space scaffold (`huggingface/space/`), and automated dataset PII/leakage validator (`datasets/validate_dataset.py`).
+- Multimodal & 10-language `OpenScamBench v2` (`benchmarks/datasets/synthetic_eval_v2.jsonl`) and expanded CI workflow.
+
 ## [0.2.0] - 2026-12-16 (Milestone 2 Multimodal & Multilingual)
 
 ### Added

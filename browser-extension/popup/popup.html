@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenScamDefense Extension</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header>
+        <h1>OpenScamDefense</h1>
+        <p class="subtitle">On-demand &bull; No browsing history collected</p>
+      </header>
+
+      <section class="card">
+        <label for="protection-level">Protection Mode:</label>
+        <select id="protection-level">
+          <option value="local_only">Local-Only (Zero network requests)</option>
+          <option value="local_plus_api">Local + Self-Hosted API (127.0.0.1:8000)</option>
+        </select>
+      </section>
+
+      <section class="card">
+        <button id="check-tab-btn" type="button" class="btn-primary">
+          Check Current Page URL
+        </button>
+        <label for="selected-text" class="label-top">Or paste / inspect selected text:</label>
+        <textarea id="selected-text" rows="4" placeholder="Paste suspicious text here..."></textarea>
+        <button id="check-text-btn" type="button" class="btn-secondary">
+          Check Text
+        </button>
+      </section>
+
+      <section id="result-box" class="card hidden" aria-live="polite"></section>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

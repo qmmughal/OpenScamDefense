@@ -27,6 +27,7 @@ venv/
 node_modules/
 web/node_modules/
 web/dist/
+sdk/typescript/dist/
 npm-debug.log*
 
 # OS / Editor

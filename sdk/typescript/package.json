@@ -1,0 +1,19 @@
+{
+  "name": "@openscamdefense/sdk",
+  "version": "0.3.0",
+  "description": "Zero-dependency TypeScript SDK for the OpenScamDefense REST API.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test test/client.test.mjs"
+  },
+  "license": "Apache-2.0"
+}

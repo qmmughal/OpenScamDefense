@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import statistics
@@ -10,10 +11,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+import cv2
 import psutil
+from PIL import Image
 
 from openscamdefense.core.models import AnalysisRequest, RiskCategory
 from openscamdefense.core.pipeline import DetectionPipeline
+from openscamdefense.detectors.qr_and_image import UnavailableOCRBackend
 
 DEFAULT_DATASET_PATH = Path(__file__).resolve().parent / "datasets" / "synthetic_eval_v1.jsonl"
 
@@ -92,6 +96,26 @@ class OpenScamBenchRunner:
             return category in {RiskCategory.MODERATE, RiskCategory.HIGH, RiskCategory.CRITICAL}
         return category in {RiskCategory.HIGH, RiskCategory.CRITICAL}
 
+    def _evaluate_sample(self, sample: BenchmarkSample):
+        if sample.input_type == "email":
+            return self.pipeline.analyze_email(
+                sample.content or "", language_hint=sample.language
+            )
+        if sample.input_type == "qr":
+            enc = cv2.QRCodeEncoder.create()
+            mat = enc.encode(sample.url or sample.content or "")
+            padded = cv2.copyMakeBorder(mat, 8, 8, 8, 8, cv2.BORDER_CONSTANT, value=255)
+            resized = cv2.resize(padded, (256, 256), interpolation=cv2.INTER_NEAREST)
+            buf = io.BytesIO()
+            Image.fromarray(resized).convert("RGB").save(buf, format="PNG")
+            return self.pipeline.analyze_image(
+                buf.getvalue(),
+                ocr_backend=UnavailableOCRBackend(),
+                language_hint=sample.language,
+            )
+        req = AnalysisRequest(text=sample.content, url=sample.url, language_hint=sample.language)
+        return self.pipeline.analyze(req)
+
     def run(self) -> Dict[str, Any]:
         samples = load_benchmark_dataset(self.dataset_path)
         latencies_ms: List[float] = []
@@ -103,9 +127,8 @@ class OpenScamBenchRunner:
         misclassified: List[Dict[str, Any]] = []
 
         for sample in samples:
-            req = AnalysisRequest(text=sample.content, url=sample.url, language_hint=sample.language)
             t0 = time.perf_counter()
-            res = self.pipeline.analyze(req)
+            res = self._evaluate_sample(sample)
             elapsed = (time.perf_counter() - t0) * 1000.0
             latencies_ms.append(elapsed)
 
