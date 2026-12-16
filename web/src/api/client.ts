@@ -61,6 +61,35 @@ export async function analyzeCombined(
   return handleResponse<AnalysisResult>(resp);
 }
 
+export async function analyzeEmail(
+  rawEmail: string,
+  saveToHistory: boolean
+): Promise<AnalysisResult> {
+  const resp = await fetch(`${API_BASE}/api/v1/analyze/email`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      raw_email: rawEmail,
+      save_to_history: saveToHistory,
+    }),
+  });
+  return handleResponse<AnalysisResult>(resp);
+}
+
+export async function analyzeImage(
+  file: File,
+  saveToHistory: boolean
+): Promise<AnalysisResult> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("save_to_history", String(saveToHistory));
+  const resp = await fetch(`${API_BASE}/api/v1/analyze/image`, {
+    method: "POST",
+    body: form,
+  });
+  return handleResponse<AnalysisResult>(resp);
+}
+
 export async function fetchHistory(): Promise<HistorySummaryItem[]> {
   const resp = await fetch(`${API_BASE}/api/v1/history`);
   return handleResponse<HistorySummaryItem[]>(resp);

@@ -1,4 +1,4 @@
-export type InputType = "text" | "url" | "combined";
+export type InputType = "text" | "url" | "combined" | "email" | "image" | "qr" | "audio";
 export type RiskCategory = "low" | "moderate" | "high" | "critical";
 export type UncertaintyLevel = "low" | "medium" | "high";
 export type Severity = "low" | "medium" | "high" | "critical";

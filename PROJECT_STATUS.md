@@ -11,7 +11,11 @@ Tracks component readiness transparently per execution rules. All Milestone 1 MV
 | **OfflineURLDetector** | Done | Done | Done | Done | Done | Strictly offline: cannot inspect live WHOIS, domain age, or page HTML. |
 | **Model Provider Registry** | Done | Done | Done | Done | Done | Default is `RuleOnlyProvider`; pre-trained weights not bundled in MVP. |
 | **Threat Intel Protocol (STIX 2.1)** | Done | Done | Done | Done | Done | Schema & STIX 2.1 exporter only; TAXII server deferred to M4. |
-| **FastAPI Backend (`api/`)** | Done | Done | Done | Done | Done | In-memory rate limiter is per-process. |
+| **Email Parser (`detectors/email_analyzer.py`)** | Done | Done | Done | Done | Done | Inspects RFC 5322 headers, HTML anchors, and attachment filenames offline; does not unpack archive payloads. |
+| **QR & Image Analyzer (`detectors/qr_and_image.py`)** | Done | Done | Done | Done | Done | Offline OpenCV QR decode verified; screenshot OCR requires optional `pytesseract` or `easyocr` installed locally. |
+| **Multilingual & i18n (`core/i18n.py`)** | Done | Done | Done | Done | Done | 10-language high-signal rules + localized tips; nuanced idioms still require future ML models. |
+| **Local Statistical ML (`providers/local_statistical.py`)** | Done | Done | Done | Done | Done | Lightweight Naive Bayes trained on disjoint synthetic fixtures; ONNX/HF neural weights remain optional M2/M3 downloads. |
+| **FastAPI Backend (`api/`)** | Done | Done | Done | Done | Done | Includes text, URL, email, image/QR, and model-registry endpoints; per-process rate limiter. |
 | **CLI (`cli/`)** | Done | Done | Done | Done | Done | Text & URL analysis in MVP; OCR/EML flags in M2. |
 | **Web UI (`web/`)** | Done | Done | Typecheck + Build | Done | Done | Text & URL forms in MVP; screenshot upload & QR scan in M2; no automated browser E2E tests yet. |
 | **OpenScamBench (`benchmarks/`)** | Done | Done | Done | Done | Done | Synthetic `v1` evaluation suite (64 samples) measures baseline coverage on known patterns, not real-world generalization. |

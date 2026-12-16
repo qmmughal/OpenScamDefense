@@ -16,14 +16,14 @@
 - [x] Docker deployment (`deployment/Dockerfile.api`, `Dockerfile.web`, `docker-compose.yml`)
 - [x] `OpenScamBench` reproducible evaluation framework & synthetic dataset
 
-## Milestone 2 — Multimodal Detection (Planned)
+## Milestone 2 — Multimodal Detection (Completed in `0.2.0`)
 
-- [ ] Email `.eml` / MIME header & SPF/DKIM/DMARC authentication artifact parser (offline)
-- [ ] QR code extraction & payload analysis (`opencv` / `pyzbar`)
-- [ ] Screenshot & image OCR pipeline with sandboxed image size/pixel bounds
-- [ ] Optional local quantized ONNX & Hugging Face models (verified checksums, benchmarked CPU latency)
-- [ ] Expanded multilingual rule packs and cross-lingual classifier evaluation
-- [ ] Optional local Ollama provider end-to-end integration tests
+- [x] Email `.eml` / MIME header & SPF/DKIM/DMARC authentication artifact parser (offline: `detectors/email_analyzer.py`)
+- [x] QR code extraction & payload analysis (`detectors/qr_and_image.py` using OpenCV offline)
+- [x] Screenshot & image OCR pipeline with sandboxed image size/pixel bounds & pluggable `OCRBackend` (reports honest unavailability when `pytesseract`/`easyocr` are absent)
+- [x] Local statistical Naive Bayes classifier (`providers/local_statistical.py`) + disjoint `models/synthetic_train_v1.jsonl` + verified model registry
+- [x] Expanded multilingual rule packs (10 languages: EN, ES, FR, DE, PT, AR, UR, HI, ID, RU) + localized defensive tips (`core/i18n.py`)
+- [x] Web UI Email & Screenshot/QR tabs, FastAPI multimodal routes, and CLI multimodal/model commands
 
 ## Milestone 3 — Developer Adoption & Ecosystem (Planned)
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import List, Optional, Set
+from typing import Any, Dict, List, Optional, Set
 
 from openscamdefense.core.models import DetectorResult, InputType
 
@@ -19,6 +19,7 @@ class AnalysisContext:
     target_url: Optional[str] = None
     extracted_urls: List[str] = field(default_factory=list)
     language_hint: Optional[str] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
 
 
 class BaseDetector(ABC):

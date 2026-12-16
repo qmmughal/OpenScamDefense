@@ -55,14 +55,28 @@ class ModelRegistry:
             ModelSpec(
                 model_id="deterministic-rules-v1",
                 name="OpenScamDefense Deterministic Baseline",
+                version="1.1.0",
+                provider=ProviderKind.RULE_ONLY,
+                license="Apache-2.0",
+                min_ram_gb=0.1,
+                languages=["en", "es", "fr", "de", "pt", "ar", "ur", "hi", "id", "ru"],
+                trust_remote_code=False,
+                description="Zero-download rule, email, QR, and structural URL analyzer.",
+                limitations=["Deterministic rules cannot generalize to completely novel wording without updates."],
+            )
+        )
+        self.register(
+            ModelSpec(
+                model_id="local-statistical-nb-v1",
+                name="Local Statistical Naive Bayes Classifier",
                 version="1.0.0",
                 provider=ProviderKind.RULE_ONLY,
                 license="Apache-2.0",
                 min_ram_gb=0.1,
-                languages=["en", "es", "fr", "de"],
+                languages=["en", "es", "fr", "pt", "id"],
                 trust_remote_code=False,
-                description="Zero-download rule and structural URL analyzer.",
-                limitations=["Deterministic rules cannot generalize to completely novel wording without updates."],
+                description="CPU-only local n-gram Naive Bayes model trained on disjoint synthetic fixtures.",
+                limitations=["Trained on small synthetic corpus; advisory only and uncalibrated."],
             )
         )
         self.register(

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   analyzeCombined,
+  analyzeEmail,
+  analyzeImage,
   analyzeText,
   analyzeUrl,
   clearAllHistory,
@@ -12,7 +14,7 @@ import { HistoryPanel } from "./components/HistoryPanel";
 import { RiskResultCard } from "./components/RiskResultCard";
 import type { AnalysisResult, HistorySummaryItem } from "./types/analysis";
 
-type ActiveTab = "text" | "url" | "combined" | "history";
+type ActiveTab = "text" | "url" | "combined" | "email" | "image" | "history";
 
 const SAFE_EXAMPLES = [
   {
@@ -20,24 +22,29 @@ const SAFE_EXAMPLES = [
     tab: "text" as ActiveTab,
     text: "URGENT: Your bank account has been suspended due to unusual sign-in detected. Verify your identity immediately at https://secure-bank-check.xyz/verify",
     url: "",
+    email: "",
   },
   {
-    label: "Example: Fake Job Offer",
-    tab: "text" as ActiveTab,
-    text: "Hi, I am a recruiter on WhatsApp. Earn $250 per day doing simple tasks rating apps from home! Message us on Telegram.",
+    label: "Example: Phishing Email (.eml)",
+    tab: "email" as ActiveTab,
+    text: "",
     url: "",
+    email:
+      'From: "PayPal Support" <alert@evil-mailer.xyz>\nReply-To: support@collect-creds.top\nSubject: Urgent: Account Restricted\nAuthentication-Results: spf=fail dkim=fail\nContent-Type: text/html\n\n<html><body><p>Confirm your account at <a href="https://paypa1-check.xyz/login">https://www.paypal.com/signin</a></p></body></html>',
   },
   {
     label: "Example: Lookalike Link",
     tab: "url" as ActiveTab,
     text: "",
     url: "https://paypa1-security-verify.xyz/signin",
+    email: "",
   },
   {
     label: "Example: Legitimate 2FA Notice",
     tab: "text" as ActiveTab,
     text: "Your one-time security code is 482910. Never share this code with anyone, including bank employees.",
     url: "",
+    email: "",
   },
 ];
 
@@ -45,6 +52,8 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("text");
   const [textInput, setTextInput] = useState("");
   const [urlInput, setUrlInput] = useState("");
+  const [emailInput, setEmailInput] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [saveToHistory, setSaveToHistory] = useState(false);
   const [largeText, setLargeText] = useState(false);
 
@@ -89,6 +98,19 @@ export function App() {
           throw new Error("Please paste a web link (URL) to check.");
         }
         res = await analyzeUrl(urlInput, saveToHistory);
+      } else if (activeTab === "email") {
+        if (!emailInput.trim()) {
+          throw new Error("Please paste raw email source or headers/body (.eml) to check.");
+        }
+        res = await analyzeEmail(emailInput, saveToHistory);
+      } else if (activeTab === "image") {
+        if (!imageFile) {
+          throw new Error("Please choose a PNG, JPEG, or WEBP screenshot or QR code image.");
+        }
+        if (imageFile.size > 10 * 1024 * 1024) {
+          throw new Error("Image file must be 10 MB or smaller.");
+        }
+        res = await analyzeImage(imageFile, saveToHistory);
       } else {
         if (!textInput.trim() && !urlInput.trim()) {
           throw new Error("Please enter a message, a link, or both.");
@@ -113,7 +135,17 @@ export function App() {
     try {
       const item = await fetchHistoryItem(analysisId);
       setResult(item);
-      setActiveTab(item.input_type);
+      if (
+        item.input_type === "text" ||
+        item.input_type === "url" ||
+        item.input_type === "combined" ||
+        item.input_type === "email" ||
+        item.input_type === "image"
+      ) {
+        setActiveTab(item.input_type);
+      } else {
+        setActiveTab("text");
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load saved report.");
     } finally {
@@ -156,7 +188,7 @@ export function App() {
           <div>
             <h1>OpenScamDefense</h1>
             <p className="tagline">
-              Check suspicious messages and links privately on your own device.
+              Check suspicious messages, links, emails, and QR screenshots privately on your own device.
             </p>
           </div>
           <button
@@ -171,7 +203,7 @@ export function App() {
         <div className="privacy-banner" role="note">
           <div className="container">
             <strong>Privacy Guarantee:</strong> No account required &bull; Zero tracking &bull;
-            Links are inspected offline and are <strong>never</strong> opened automatically.
+            Links and QR codes are inspected offline and are <strong>never</strong> opened automatically.
           </div>
         </div>
       </header>
@@ -182,7 +214,9 @@ export function App() {
             [
               ["text", "Check a Message"],
               ["url", "Check a Link (URL)"],
-              ["combined", "Check Message + Link"],
+              ["email", "Check an Email"],
+              ["image", "Scan Screenshot / QR"],
+              ["combined", "Message + Link"],
               ["history", "Saved History"],
             ] as const
           ).map(([id, label]) => (
@@ -216,6 +250,7 @@ export function App() {
                       setActiveTab(ex.tab);
                       setTextInput(ex.text);
                       setUrlInput(ex.url);
+                      setEmailInput(ex.email);
                       setResult(null);
                       setErrorMsg(null);
                     }}
@@ -230,7 +265,7 @@ export function App() {
               {(activeTab === "text" || activeTab === "combined") && (
                 <div className="field">
                   <label htmlFor="message-input">
-                    Paste the suspicious text message, email, or chat message:
+                    Paste the suspicious text message, SMS, or chat message:
                   </label>
                   <textarea
                     id="message-input"
@@ -259,6 +294,40 @@ export function App() {
                 </div>
               )}
 
+              {activeTab === "email" && (
+                <div className="field">
+                  <label htmlFor="email-input">
+                    Paste full email source (.eml / headers + body) for offline spoofing and link checks:
+                  </label>
+                  <textarea
+                    id="email-input"
+                    rows={8}
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    placeholder={'From: "Support" <alert@example.xyz>\nSubject: Account Notice\n\n...'}
+                  />
+                </div>
+              )}
+
+              {activeTab === "image" && (
+                <div className="field">
+                  <label htmlFor="image-input">
+                    Choose a screenshot or QR code image (PNG, JPEG, or WEBP, max 10 MB):
+                  </label>
+                  <input
+                    id="image-input"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+                  />
+                  {imageFile && (
+                    <p className="muted">
+                      Selected: <strong>{imageFile.name}</strong> ({Math.round(imageFile.size / 1024)} KB)
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="form-footer">
                 <label className="checkbox-label">
                   <input
@@ -281,6 +350,8 @@ export function App() {
                     onClick={() => {
                       setTextInput("");
                       setUrlInput("");
+                      setEmailInput("");
+                      setImageFile(null);
                       setResult(null);
                       setErrorMsg(null);
                     }}

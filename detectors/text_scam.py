@@ -248,8 +248,8 @@ _TEXT_RULES: Tuple[_TextRule, ...] = (
         weight=0.58,
         title="Non-English phishing or urgent account/parcel scam phrasing",
         explanation=(
-            "Matched high-risk scam phrasing in Spanish, French, German, or Romanized South Asian text "
-            "requesting urgent account verification, parcel fees, or prize/OTP codes."
+            "Matched high-risk scam phrasing in Spanish, French, German, Portuguese, Arabic, Urdu, "
+            "Hindi, Indonesian, or Russian requesting urgent account verification, parcel fees, or OTP codes."
         ),
         recommended_action="Do not open links or share verification codes; contact the organization through an official channel.",
         patterns=_compile(
@@ -260,8 +260,20 @@ _TEXT_RULES: Tuple[_TextRule, ...] = (
                 r"\b(?:votre\s+compte\s+(?:est\s+)?(?:suspendu|bloqu[ée])|colis\s+en\s+attente|mettre\s+[àa]\s+jour\s+vos\s+informations)\b",
                 # German
                 r"\b(?:ihr\s+konto\s+(?:wurde\s+)?(?:gesperrt|eingeschr[äa]nkt)|paket\s+(?:konnte\s+nicht|wartet)|identit[äa]t\s+best[äa]tigen)\b",
-                # Romanized Urdu / Hindi common scam cues
-                r"\b(?:aapka\s+(?:account|bank)\s+(?:band|block)|jeeto|inaam\s+nikla|otp\s+batao|bisp\s+imdad)\b",
+                # Portuguese
+                r"\b(?:sua\s+conta\s+(?:foi\s+)?(?:suspensa|bloqueada)|taxa\s+(?:de\s+)?alf[âa]ndega|envie\s+(?:o\s+)?c[óo]digo\s+pix|atualize\s+seus\s+dados)\b",
+                # Indonesian
+                r"\b(?:akun\s+anda\s+(?:telah\s+)?(?:diblokir|ditangguhkan)|verifikasi\s+identitas|kirim\s+kode\s+otp|pajak\s+hadiah)\b",
+                # Romanized Urdu / Hindi
+                r"\b(?:aapka\s+(?:account|bank)\s+(?:band|block)|jeeto|inaam\s+nikla|otp\s+batao|bisp\s+imdad|kyc\s+update\s+karo)\b",
+                # Arabic
+                r"(?:تم\s+تجميد\s+حسابك|تم\s+إيقاف\s+حسابك|تحديث\s+بياناتك\s+البنكية|رمز\s+التحقق\s+فوراً|شحنتك\s+محتجزة)",
+                # Urdu (native script)
+                r"(?:آپ\s+کا\s+اکاؤنٹ\s+بند|انعام\s+نکلا\s+ہے|او\s+ٹی\s+پی\s+بتائیں|بینک\s+تصدیق)",
+                # Hindi (Devanagari)
+                r"(?:आपका\s+खाता\s+बंद|केवाईसी\s+अपडेट|ओटीपी\s+बताएं|लॉटरी\s+जीती)",
+                # Russian
+                r"(?:ваш\s+сч[её]т\s+заблокирован|подтвердите\s+личность|сообщите\s+код\s+из\s+смс|безопасный\s+сч[её]т)",
             ]
         ),
     ),
@@ -313,8 +325,15 @@ class TextScamDetector(BaseDetector):
     """Rule-driven and lexical-obfuscation detector for text messages and emails."""
 
     name = "text_scam_detector"
-    version = "1.0.0"
-    supported_inputs = {InputType.TEXT, InputType.COMBINED}
+    version = "1.1.0"
+    supported_inputs = {
+        InputType.TEXT,
+        InputType.COMBINED,
+        InputType.EMAIL,
+        InputType.IMAGE,
+        InputType.QR,
+        InputType.AUDIO,
+    }
 
     def analyze(self, context: AnalysisContext) -> DetectorResult:
         raw_text = context.raw_text or ""

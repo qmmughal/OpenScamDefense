@@ -16,6 +16,10 @@ class InputType(str, Enum):
     TEXT = "text"
     URL = "url"
     COMBINED = "combined"
+    EMAIL = "email"
+    IMAGE = "image"
+    QR = "qr"
+    AUDIO = "audio"
 
 
 class RiskCategory(str, Enum):

@@ -19,8 +19,10 @@ from openscamdefense.core.models import AnalysisRequest, AnalysisResult, RiskCat
 from openscamdefense.core.pipeline import DetectionPipeline
 from openscamdefense.core.storage import SQLiteAnalysisStore
 from openscamdefense.providers.hf_provider import HFTransformersProvider
+from openscamdefense.providers.local_statistical import LocalStatisticalProvider
 from openscamdefense.providers.ollama_provider import OllamaProvider
 from openscamdefense.providers.onnx_provider import ONNXProvider
+from openscamdefense.providers.registry import ModelRegistry, compute_sha256
 from openscamdefense.providers.rule_only import RuleOnlyProvider
 
 console = Console()
@@ -81,12 +83,14 @@ def main() -> None:
 @click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
 @click.option("--save", is_flag=True, help="Opt-in to save result to local SQLite history.")
 @click.option("--exit-code", is_flag=True, help="Exit 1 for moderate risk, 2 for high/critical risk.")
+@click.option("--use-local-ml", is_flag=True, help="Enable local statistical Naive Bayes advisory model.")
 def analyze_text_cmd(
     text: Optional[str],
     file_path: Optional[Path],
     as_json: bool,
     save: bool,
     exit_code: bool,
+    use_local_ml: bool,
 ) -> None:
     """Analyze a suspicious text message or email body."""
     content = text
@@ -98,7 +102,8 @@ def analyze_text_cmd(
     if not content or not content.strip():
         raise click.UsageError("Provide TEXT argument, --file, or stdin input.")
 
-    pipeline = DetectionPipeline(store=SQLiteAnalysisStore() if save else None)
+    provider = LocalStatisticalProvider() if use_local_ml else None
+    pipeline = DetectionPipeline(provider=provider, store=SQLiteAnalysisStore() if save else None)
     result = pipeline.analyze_text(content, save_to_history=save)
     if as_json:
         click.echo(result.model_dump_json(indent=2))
@@ -125,6 +130,40 @@ def analyze_url_cmd(url: str, as_json: bool, save: bool, exit_code: bool) -> Non
         raise SystemExit(_exit_code_for_risk(result))
 
 
+@main.command("analyze-email")
+@click.argument("eml_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
+@click.option("--save", is_flag=True, help="Opt-in to save result to local SQLite history.")
+@click.option("--exit-code", is_flag=True, help="Exit 1 for moderate risk, 2 for high/critical risk.")
+def analyze_email_cmd(eml_path: Path, as_json: bool, save: bool, exit_code: bool) -> None:
+    """Parse and analyze a raw .eml / RFC 5322 email file strictly offline."""
+    pipeline = DetectionPipeline(store=SQLiteAnalysisStore() if save else None)
+    result = pipeline.analyze_email(eml_path.read_bytes(), save_to_history=save)
+    if as_json:
+        click.echo(result.model_dump_json(indent=2))
+    else:
+        _render_result(result)
+    if exit_code:
+        raise SystemExit(_exit_code_for_risk(result))
+
+
+@main.command("analyze-image")
+@click.argument("image_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
+@click.option("--save", is_flag=True, help="Opt-in to save result to local SQLite history.")
+@click.option("--exit-code", is_flag=True, help="Exit 1 for moderate risk, 2 for high/critical risk.")
+def analyze_image_cmd(image_path: Path, as_json: bool, save: bool, exit_code: bool) -> None:
+    """Inspect a screenshot or QR image locally (OpenCV QR + optional local OCR)."""
+    pipeline = DetectionPipeline(store=SQLiteAnalysisStore() if save else None)
+    result = pipeline.analyze_image(image_path.read_bytes(), save_to_history=save)
+    if as_json:
+        click.echo(result.model_dump_json(indent=2))
+    else:
+        _render_result(result)
+    if exit_code:
+        raise SystemExit(_exit_code_for_risk(result))
+
+
 @main.command("analyze")
 @click.option("--text", default=None, help="Suspicious message text.")
 @click.option("--url", default=None, help="Suspicious URL.")
@@ -140,6 +179,39 @@ def analyze_combined_cmd(text: Optional[str], url: Optional[str], as_json: bool,
         click.echo(result.model_dump_json(indent=2))
     else:
         _render_result(result)
+
+
+@main.group("models")
+def models_group() -> None:
+    """Discover registered models, check compatibility, and verify checksums."""
+
+
+@models_group.command("list")
+def models_list() -> None:
+    registry = ModelRegistry()
+    table = Table(title="Registered OpenScamDefense Models (trust_remote_code=False)")
+    table.add_column("Model ID")
+    table.add_column("Provider")
+    table.add_column("License")
+    table.add_column("Languages")
+    for spec in registry.list_models():
+        table.add_row(spec.model_id, spec.provider.value, spec.license, ", ".join(spec.languages))
+    console.print(table)
+
+
+@models_group.command("check")
+@click.argument("model_id")
+def models_check(model_id: str) -> None:
+    registry = ModelRegistry()
+    report = registry.check_compatibility(model_id)
+    click.echo(json.dumps({"model_id": model_id, **report}, indent=2))
+
+
+@models_group.command("hash")
+@click.argument("artifact_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+def models_hash(artifact_path: Path) -> None:
+    """Compute SHA-256 digest of a local model artifact."""
+    click.echo(compute_sha256(artifact_path))
 
 
 @main.group("history")
@@ -249,7 +321,13 @@ def info_cmd() -> None:
     for d in pipeline.detectors:
         console.print(f"  - {d.name} v{d.version} ({', '.join(i.value for i in d.supported_inputs)})")
     console.print("\n[bold]Model Providers:[/bold]")
-    for p in [RuleOnlyProvider(), ONNXProvider(), HFTransformersProvider(), OllamaProvider(enabled=False)]:
+    for p in [
+        RuleOnlyProvider(),
+        LocalStatisticalProvider(),
+        ONNXProvider(),
+        HFTransformersProvider(),
+        OllamaProvider(enabled=False),
+    ]:
         st = p.status()
         console.print(f"  - {st.name}: enabled={st.enabled}, available={st.available} — {st.details}")
 

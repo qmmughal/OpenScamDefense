@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import time
-from typing import List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
+from openscamdefense.core.i18n import detect_language_hint, get_localized_caution
 from openscamdefense.core.models import (
     AnalysisRequest,
     AnalysisResult,
@@ -19,6 +20,12 @@ from openscamdefense.core.security import (
 )
 from openscamdefense.core.storage import SQLiteAnalysisStore
 from openscamdefense.detectors.base import AnalysisContext, BaseDetector
+from openscamdefense.detectors.email_analyzer import EmailDetector, parse_email_offline
+from openscamdefense.detectors.qr_and_image import (
+    OCRBackend,
+    QRAndImageDetector,
+    inspect_image_offline,
+)
 from openscamdefense.detectors.text_scam import TextScamDetector
 from openscamdefense.detectors.url_analyzer import OfflineURLDetector
 from openscamdefense.providers.base import BaseModelProvider, ProviderKind
@@ -26,7 +33,7 @@ from openscamdefense.providers.rule_only import RuleOnlyProvider
 
 
 class DetectionPipeline:
-    """Main defensive analysis pipeline for text, URLs, and combined inputs."""
+    """Main defensive analysis pipeline for text, URLs, emails, QR/images, and combined inputs."""
 
     def __init__(
         self,
@@ -37,10 +44,100 @@ class DetectionPipeline:
         self.detectors: List[BaseDetector] = (
             list(detectors)
             if detectors is not None
-            else [TextScamDetector(), OfflineURLDetector()]
+            else [
+                TextScamDetector(),
+                OfflineURLDetector(),
+                EmailDetector(),
+                QRAndImageDetector(),
+            ]
         )
         self.provider: BaseModelProvider = provider or RuleOnlyProvider()
         self.store = store
+
+    def _run_context(
+        self,
+        context: AnalysisContext,
+        raw_preview_source: str,
+        save_to_history: bool,
+        started: float,
+    ) -> AnalysisResult:
+        detector_results: List[DetectorResult] = []
+        for detector in self.detectors:
+            if not detector.supports(context.input_type):
+                continue
+            try:
+                detector_results.append(detector.analyze(context))
+            except Exception as exc:
+                detector_results.append(
+                    DetectorResult(
+                        detector_name=detector.name,
+                        detector_version=detector.version,
+                        warnings=[f"Detector '{detector.name}' failed safely: {type(exc).__name__}"],
+                    )
+                )
+
+        rule_only_mode = self.provider.kind == ProviderKind.RULE_ONLY
+        advisory_score: Optional[float] = None
+        if not rule_only_mode and context.raw_text:
+            prediction = self.provider.predict(context.raw_text)
+            if prediction.advisory_score is not None:
+                advisory_score = prediction.advisory_score
+
+        (
+            risk_score,
+            risk_category,
+            uncertainty,
+            scam_categories,
+            indicators,
+            supporting_evidence,
+            detector_versions,
+            recommended_actions,
+            limitations,
+            summary,
+        ) = aggregate_detector_results(
+            input_type=context.input_type,
+            raw_text=context.raw_text,
+            target_url=context.target_url,
+            results=detector_results,
+            rule_only_mode=rule_only_mode,
+            provider_advisory_score=advisory_score,
+        )
+
+        # Add localized defensive tip when non-English text is detected
+        if context.raw_text:
+            detected_lang = detect_language_hint(context.raw_text, context.language_hint)
+            localized_tip = get_localized_caution(detected_lang)
+            if localized_tip and localized_tip not in recommended_actions:
+                recommended_actions = [localized_tip, *recommended_actions][:6]
+
+        detector_versions[f"provider:{self.provider.name}"] = (
+            self.provider.status().active_model or "none"
+        )
+
+        elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+        result = AnalysisResult(
+            input_type=context.input_type,
+            risk_category=risk_category,
+            risk_score=risk_score,
+            score_interpretation=(
+                "Uncalibrated heuristic risk index (0-100) derived from detected indicators; "
+                "NOT a calibrated probability of fraud."
+            ),
+            uncertainty=uncertainty,
+            scam_categories=scam_categories,
+            indicators=indicators,
+            supporting_evidence=supporting_evidence,
+            detector_versions=detector_versions,
+            recommended_actions=recommended_actions,
+            limitations=limitations,
+            processing_time_ms=elapsed_ms,
+            summary=summary,
+        )
+
+        if save_to_history and self.store is not None:
+            self.store.save(result, raw_preview_source)
+
+        return result
 
     def analyze(self, request: AnalysisRequest) -> AnalysisResult:
         """Validate, inspect offline, aggregate risk, and optionally persist to SQLite."""
@@ -69,80 +166,11 @@ class DetectionPipeline:
             language_hint=request.language_hint,
         )
 
-        detector_results: List[DetectorResult] = []
-        for detector in self.detectors:
-            if not detector.supports(input_type):
-                continue
-            try:
-                detector_results.append(detector.analyze(context))
-            except Exception as exc:
-                # Isolate detector errors so a plugin crash never breaks the whole analysis
-                detector_results.append(
-                    DetectorResult(
-                        detector_name=detector.name,
-                        detector_version=detector.version,
-                        warnings=[f"Detector '{detector.name}' failed safely: {type(exc).__name__}"],
-                    )
-                )
+        raw_preview_source = target_url or raw_text
+        if target_url and raw_text:
+            raw_preview_source = f"{target_url} | {raw_text}"
 
-        rule_only_mode = self.provider.kind == ProviderKind.RULE_ONLY
-        advisory_score: Optional[float] = None
-        if not rule_only_mode and raw_text:
-            prediction = self.provider.predict(raw_text)
-            if prediction.advisory_score is not None:
-                advisory_score = prediction.advisory_score
-
-        (
-            risk_score,
-            risk_category,
-            uncertainty,
-            scam_categories,
-            indicators,
-            supporting_evidence,
-            detector_versions,
-            recommended_actions,
-            limitations,
-            summary,
-        ) = aggregate_detector_results(
-            input_type=input_type,
-            raw_text=raw_text,
-            target_url=target_url,
-            results=detector_results,
-            rule_only_mode=rule_only_mode,
-            provider_advisory_score=advisory_score,
-        )
-
-        detector_versions[f"provider:{self.provider.name}"] = (
-            self.provider.status().active_model or "none"
-        )
-
-        elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
-        result = AnalysisResult(
-            input_type=input_type,
-            risk_category=risk_category,
-            risk_score=risk_score,
-            score_interpretation=(
-                "Uncalibrated heuristic risk index (0-100) derived from detected indicators; "
-                "NOT a calibrated probability of fraud."
-            ),
-            uncertainty=uncertainty,
-            scam_categories=scam_categories,
-            indicators=indicators,
-            supporting_evidence=supporting_evidence,
-            detector_versions=detector_versions,
-            recommended_actions=recommended_actions,
-            limitations=limitations,
-            processing_time_ms=elapsed_ms,
-            summary=summary,
-        )
-
-        if request.save_to_history and self.store is not None:
-            raw_preview_source = target_url or raw_text
-            if target_url and raw_text:
-                raw_preview_source = f"{target_url} | {raw_text}"
-            self.store.save(result, raw_preview_source)
-
-        return result
+        return self._run_context(context, raw_preview_source, request.save_to_history, started)
 
     def analyze_text(
         self,
@@ -150,24 +178,81 @@ class DetectionPipeline:
         language_hint: Optional[str] = None,
         save_to_history: bool = False,
     ) -> AnalysisResult:
-        """Convenience wrapper to analyze a text message or email snippet."""
         return self.analyze(
-            AnalysisRequest(
-                text=text,
-                language_hint=language_hint,
-                save_to_history=save_to_history,
-            )
+            AnalysisRequest(text=text, language_hint=language_hint, save_to_history=save_to_history)
         )
 
-    def analyze_url(
+    def analyze_url(self, url: str, save_to_history: bool = False) -> AnalysisResult:
+        return self.analyze(AnalysisRequest(url=url, save_to_history=save_to_history))
+
+    def analyze_email(
         self,
-        url: str,
+        raw_email: str | bytes,
+        language_hint: Optional[str] = None,
         save_to_history: bool = False,
     ) -> AnalysisResult:
-        """Convenience wrapper to analyze a URL strictly offline."""
-        return self.analyze(
-            AnalysisRequest(
-                url=url,
-                save_to_history=save_to_history,
-            )
+        """Parse an RFC 5322 / .eml email strictly offline and inspect headers, body, and links."""
+        started = time.perf_counter()
+        parsed = parse_email_offline(raw_email)
+        raw_text = sanitize_text(parsed.combined_body_text[:49_000]) if parsed.combined_body_text else ""
+        text_urls = extract_urls_safely(raw_text)
+        combined_urls = list(dict.fromkeys([*parsed.extracted_urls, *text_urls]))[:25]
+
+        context = AnalysisContext(
+            input_type=InputType.EMAIL,
+            raw_text=raw_text,
+            normalized_text=" ".join(raw_text.split()),
+            extracted_urls=combined_urls,
+            language_hint=language_hint,
+            metadata={"parsed_email": parsed},
+        )
+        preview = f"Subject: {parsed.subject or '(none)'} | From: {parsed.from_addr or '(unknown)'}"
+        return self._run_context(context, preview, save_to_history, started)
+
+    def analyze_image(
+        self,
+        image_bytes: bytes,
+        ocr_backend: Optional[OCRBackend] = None,
+        language_hint: Optional[str] = None,
+        save_to_history: bool = False,
+        input_type: InputType = InputType.IMAGE,
+    ) -> AnalysisResult:
+        """Inspect screenshot/QR image offline via OpenCV QR decoder + optional local OCR."""
+        started = time.perf_counter()
+        artifacts = inspect_image_offline(image_bytes, ocr_backend=ocr_backend)
+
+        text_parts: List[str] = []
+        if artifacts.ocr_text:
+            text_parts.append(artifacts.ocr_text)
+        for payload in artifacts.qr_payloads:
+            text_parts.append(payload)
+
+        combined_text = "\n".join(text_parts).strip()
+        raw_text = sanitize_text(combined_text[:49_000]) if combined_text else ""
+        extracted_urls = extract_urls_safely(raw_text) if raw_text else []
+        for payload in artifacts.qr_payloads:
+            if ("://" in payload or payload.lower().startswith("www.")) and payload not in extracted_urls:
+                extracted_urls.append(payload)
+
+        context = AnalysisContext(
+            input_type=input_type,
+            raw_text=raw_text,
+            normalized_text=" ".join(raw_text.split()),
+            extracted_urls=extracted_urls[:25],
+            language_hint=language_hint,
+            metadata={"image_artifacts": artifacts},
+        )
+        preview = f"Image {artifacts.format_name} ({artifacts.width}x{artifacts.height}), QRs={len(artifacts.qr_payloads)}"
+        return self._run_context(context, preview, save_to_history, started)
+
+    def analyze_qr(
+        self,
+        image_bytes: bytes,
+        save_to_history: bool = False,
+    ) -> AnalysisResult:
+        """Convenience wrapper targeting QR-focused image inspection."""
+        return self.analyze_image(
+            image_bytes=image_bytes,
+            save_to_history=save_to_history,
+            input_type=InputType.QR,
         )

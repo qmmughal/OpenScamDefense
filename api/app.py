@@ -8,7 +8,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 from typing import Deque, Dict, List, Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -22,12 +22,16 @@ from openscamdefense.core.models import (
 from openscamdefense.core.pipeline import DetectionPipeline
 from openscamdefense.core.security import InputValidationError
 from openscamdefense.core.storage import SQLiteAnalysisStore
+from openscamdefense.detectors.qr_and_image import MAX_IMAGE_BYTES, ImageValidationError
 from openscamdefense.providers.hf_provider import HFTransformersProvider
+from openscamdefense.providers.local_statistical import LocalStatisticalProvider
 from openscamdefense.providers.ollama_provider import OllamaProvider
 from openscamdefense.providers.onnx_provider import ONNXProvider
+from openscamdefense.providers.registry import ModelRegistry
 from openscamdefense.providers.rule_only import RuleOnlyProvider
 
-MAX_REQUEST_BODY_BYTES = 128 * 1024  # 128 KB
+MAX_JSON_BODY_BYTES = 256 * 1024  # 256 KB for JSON text/email payloads
+MAX_UPLOAD_BODY_BYTES = MAX_IMAGE_BYTES + 1024 * 1024  # 11 MB multipart cap
 
 
 class TextAnalyzePayload(BaseModel):
@@ -38,6 +42,12 @@ class TextAnalyzePayload(BaseModel):
 
 class UrlAnalyzePayload(BaseModel):
     url: str = Field(..., min_length=1, max_length=2_048)
+    save_to_history: bool = False
+
+
+class EmailAnalyzePayload(BaseModel):
+    raw_email: str = Field(..., min_length=5, max_length=250_000)
+    language_hint: Optional[str] = Field(default=None, max_length=16)
     save_to_history: bool = False
 
 
@@ -83,13 +93,14 @@ def create_app(
     """Create and configure the OpenScamDefense FastAPI application."""
     store = SQLiteAnalysisStore(db_path=db_path)
     pipeline = DetectionPipeline(store=store)
+    registry = ModelRegistry()
 
     app = FastAPI(
         title="OpenScamDefense API",
         version=__version__,
         description=(
             "Local-first, privacy-preserving, explainable scam and phishing detection REST API. "
-            "All URL inspections are strictly offline."
+            "All URL, email, and image/QR inspections are strictly offline."
         ),
         license_info={"name": "Apache-2.0"},
     )
@@ -118,22 +129,25 @@ def create_app(
 
     @app.middleware("http")
     async def security_and_rate_limit_middleware(request: Request, call_next):
-        # 1. Request body size check
+        max_bytes = (
+            MAX_UPLOAD_BODY_BYTES
+            if request.url.path == "/api/v1/analyze/image"
+            else MAX_JSON_BODY_BYTES
+        )
         content_length = request.headers.get("content-length")
-        if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_BODY_BYTES:
+        if content_length and content_length.isdigit() and int(content_length) > max_bytes:
             return JSONResponse(
                 status_code=413,
-                content={"detail": f"Request payload exceeds {MAX_REQUEST_BODY_BYTES} bytes limit."},
+                content={"detail": f"Request payload exceeds {max_bytes} bytes limit."},
             )
         if request.method in {"POST", "PUT", "PATCH"}:
             body_bytes = await request.body()
-            if len(body_bytes) > MAX_REQUEST_BODY_BYTES:
+            if len(body_bytes) > max_bytes:
                 return JSONResponse(
                     status_code=413,
-                    content={"detail": f"Request payload exceeds {MAX_REQUEST_BODY_BYTES} bytes limit."},
+                    content={"detail": f"Request payload exceeds {max_bytes} bytes limit."},
                 )
 
-        # 2. Sliding-window rate limit (exempt health probe)
         if request.url.path != "/health" and rate_limit_per_min > 0:
             client_ip = request.client.host if request.client else "unknown"
             now = time.monotonic()
@@ -173,11 +187,23 @@ def create_app(
     def list_providers() -> List[Dict[str, object]]:
         providers = [
             RuleOnlyProvider(),
+            LocalStatisticalProvider(),
             ONNXProvider(),
             HFTransformersProvider(),
             OllamaProvider(enabled=False),
         ]
         return [p.status().model_dump() for p in providers]
+
+    @app.get("/api/v1/models", tags=["models"])
+    def list_models() -> List[Dict[str, object]]:
+        return [m.model_dump() for m in registry.list_models()]
+
+    @app.get("/api/v1/models/{model_id:path}/compatibility", tags=["models"])
+    def model_compatibility(model_id: str) -> Dict[str, object]:
+        spec = registry.get(model_id)
+        if not spec:
+            raise HTTPException(status_code=404, detail=f"Model '{model_id}' not found in registry.")
+        return {"model_id": model_id, **registry.check_compatibility(model_id)}
 
     @app.post("/api/v1/analyze/text", response_model=AnalysisResult, tags=["analysis"])
     def analyze_text(payload: TextAnalyzePayload) -> AnalysisResult:
@@ -198,6 +224,35 @@ def create_app(
                 save_to_history=payload.save_to_history,
             )
         except (InputValidationError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/analyze/email", response_model=AnalysisResult, tags=["analysis"])
+    def analyze_email(payload: EmailAnalyzePayload) -> AnalysisResult:
+        try:
+            return pipeline.analyze_email(
+                raw_email=payload.raw_email,
+                language_hint=payload.language_hint,
+                save_to_history=payload.save_to_history,
+            )
+        except (InputValidationError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/analyze/image", response_model=AnalysisResult, tags=["analysis"])
+    async def analyze_image(
+        file: UploadFile = File(...),
+        save_to_history: bool = Form(default=False),
+        language_hint: Optional[str] = Form(default=None),
+    ) -> AnalysisResult:
+        raw_bytes = await file.read(MAX_IMAGE_BYTES + 1)
+        if len(raw_bytes) > MAX_IMAGE_BYTES:
+            raise HTTPException(status_code=413, detail="Uploaded image exceeds 10 MB limit.")
+        try:
+            return pipeline.analyze_image(
+                image_bytes=raw_bytes,
+                language_hint=language_hint,
+                save_to_history=save_to_history,
+            )
+        except (ImageValidationError, InputValidationError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/analyze", response_model=AnalysisResult, tags=["analysis"])

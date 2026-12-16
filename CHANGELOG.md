@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0] - 2026-12-16 (Milestone 2 Multimodal & Multilingual)
+
+### Added
+- Offline RFC 5322 / `.eml` parser and phishing detector (`detectors/email_analyzer.py`) checking `From`/`Reply-To`/`Return-Path` spoofing, SPF/DKIM/DMARC failures, disguised HTML anchors, forms, and dangerous attachments.
+- Offline QR code extractor and bounded image validator (`detectors/qr_and_image.py`) using OpenCV + Pillow with pluggable `OCRBackend`.
+- Expanded 10-language scam cues and localized safety guidance (`core/i18n.py`).
+- Local CPU-only Naive Bayes statistical provider (`providers/local_statistical.py`) trained on disjoint `models/synthetic_train_v1.jsonl`.
+- FastAPI endpoints (`/api/v1/analyze/email`, `/api/v1/analyze/image`, `/api/v1/models`), CLI commands (`analyze-email`, `analyze-image`, `models`), and Web UI Email + Screenshot/QR tabs.
+
 ## [0.1.0] - 2026-12-16 (Milestone 1 MVP)
 
 ### Added

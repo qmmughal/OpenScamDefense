@@ -204,7 +204,14 @@ class OfflineURLDetector(BaseDetector):
 
     name = "offline_url_analyzer"
     version = "1.0.0"
-    supported_inputs = {InputType.URL, InputType.TEXT, InputType.COMBINED}
+    supported_inputs = {
+        InputType.URL,
+        InputType.TEXT,
+        InputType.COMBINED,
+        InputType.EMAIL,
+        InputType.IMAGE,
+        InputType.QR,
+    }
 
     def analyze(self, context: AnalysisContext) -> DetectorResult:
         urls_to_check: List[str] = []
