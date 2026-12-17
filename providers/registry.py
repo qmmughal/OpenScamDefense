@@ -84,7 +84,7 @@ class ModelRegistry:
         self.register(
             ModelSpec(
                 model_id="osd-text-mlp-v1",
-                name="OpenScamDefense Local ONNX Text MLP",
+                name="OpenScamDefense Local ONNX Text MLP (FP32)",
                 version="1.0.0",
                 provider=ProviderKind.ONNX,
                 license="Apache-2.0",
@@ -92,7 +92,24 @@ class ModelRegistry:
                 min_ram_gb=0.2,
                 languages=["en", "es", "fr", "de", "pt", "id"],
                 trust_remote_code=False,
-                description="CPU-only quantized-footprint ONNX MLP trained on disjoint synthetic fixtures.",
+                description="CPU-only FP32 ONNX MLP trained on disjoint synthetic fixtures.",
+                limitations=["Trained on small synthetic corpus; advisory only and uncalibrated."],
+            )
+        )
+        int8_sha_file = Path(__file__).resolve().parent.parent / "models" / "artifacts" / "osd_text_mlp_v1_int8.sha256"
+        int8_sha = int8_sha_file.read_text(encoding="utf-8").strip() if int8_sha_file.exists() else None
+        self.register(
+            ModelSpec(
+                model_id="osd-text-mlp-v1-int8",
+                name="OpenScamDefense Local ONNX Text MLP (INT8 Quantized)",
+                version="1.0.0",
+                provider=ProviderKind.ONNX,
+                license="Apache-2.0",
+                sha256=int8_sha,
+                min_ram_gb=0.15,
+                languages=["en", "es", "fr", "de", "pt", "id"],
+                trust_remote_code=False,
+                description="Dynamic INT8 quantized ONNX MLP with reduced artifact size for low-memory CPUs.",
                 limitations=["Trained on small synthetic corpus; advisory only and uncalibrated."],
             )
         )

@@ -50,6 +50,20 @@ class TestONNXAndHFProviders(unittest.TestCase):
             with self.assertRaises(ChecksumMismatchError):
                 bad_provider.predict("test")
 
+    def test_quantized_int8_onnx_variant_smaller_and_accurate(self) -> None:
+        fp32 = ONNXProvider(variant="fp32")
+        int8 = ONNXProvider(variant="int8")
+        self.assertTrue(int8.status().available)
+        self.assertEqual(int8.status().active_model, "osd-text-mlp-v1-int8")
+        self.assertLess(int8.model_path.stat().st_size, fp32.model_path.stat().st_size)
+
+        scam_pred = int8.predict(
+            "Purchase Apple gift cards immediately and send the pin to unlock your account."
+        )
+        self.assertGreater(scam_pred.advisory_score, 60.0)
+        benign_pred = int8.predict("Team sync moved to Thursday at 3 PM in conference room B.")
+        self.assertLess(benign_pred.advisory_score, 40.0)
+
     def test_hf_provider_enforces_local_files_only_and_trust_remote_code_false(self) -> None:
         captured_calls = []
 

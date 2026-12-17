@@ -1,4 +1,4 @@
-"""Train a compact CPU-friendly PyTorch MLP on synthetic_train_v1 and export to ONNX."""
+"""Train a compact CPU-friendly PyTorch MLP on synthetic_train_v1 and export FP32 + INT8 ONNX."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from pathlib import Path
 
 import torch
 import torch.nn as nn
+from onnxruntime.quantization import QuantType, quantize_dynamic
 
 from openscamdefense.providers.registry import compute_sha256
 from openscamdefense.providers.text_featurizer import FEATURE_DIM, vectorize_batch
@@ -16,6 +17,8 @@ TRAIN_PATH = ROOT / "models" / "synthetic_train_v1.jsonl"
 ARTIFACT_DIR = ROOT / "models" / "artifacts"
 ONNX_PATH = ARTIFACT_DIR / "osd_text_mlp_v1.onnx"
 SHA_PATH = ARTIFACT_DIR / "osd_text_mlp_v1.sha256"
+INT8_ONNX_PATH = ARTIFACT_DIR / "osd_text_mlp_v1_int8.onnx"
+INT8_SHA_PATH = ARTIFACT_DIR / "osd_text_mlp_v1_int8.sha256"
 
 
 class TextScamMLP(nn.Module):
@@ -32,7 +35,7 @@ class TextScamMLP(nn.Module):
         return self.net(x)
 
 
-def train_and_export() -> str:
+def train_and_export() -> tuple[str, str]:
     torch.manual_seed(42)
     rows = [
         json.loads(line)
@@ -73,10 +76,23 @@ def train_and_export() -> str:
         dynamo=False,
     )
 
-    sha = compute_sha256(ONNX_PATH)
-    SHA_PATH.write_text(f"{sha}\n", encoding="utf-8")
-    print(f"Exported {ONNX_PATH} ({ONNX_PATH.stat().st_size} bytes), sha256={sha}")
-    return sha
+    sha_fp32 = compute_sha256(ONNX_PATH)
+    SHA_PATH.write_text(f"{sha_fp32}\n", encoding="utf-8")
+
+    # Dynamic INT8 quantization for smaller CPU distribution footprint
+    quantize_dynamic(
+        model_input=str(ONNX_PATH),
+        model_output=str(INT8_ONNX_PATH),
+        weight_type=QuantType.QUInt8,
+    )
+    sha_int8 = compute_sha256(INT8_ONNX_PATH)
+    INT8_SHA_PATH.write_text(f"{sha_int8}\n", encoding="utf-8")
+
+    print(
+        f"Exported FP32 {ONNX_PATH.name} ({ONNX_PATH.stat().st_size} B, sha256={sha_fp32[:12]}...) "
+        f"and INT8 {INT8_ONNX_PATH.name} ({INT8_ONNX_PATH.stat().st_size} B, sha256={sha_int8[:12]}...)"
+    )
+    return sha_fp32, sha_int8
 
 
 if __name__ == "__main__":
