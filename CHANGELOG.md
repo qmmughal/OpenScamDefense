@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased - Phase 5] - 2026-12-17
+
+### Added
+- Dynamic INT8 quantized ONNX artifact (`models/artifacts/osd_text_mlp_v1_int8.onnx`, 134 KB) and 10-bin ECE + Brier Score calibration comparison (`benchmarks/compare_providers.py`).
+- 4 additional language packs (`zh`, `ja`, `tr`, `vi` — 14 languages total), BEC wire-transfer change detection, and `OpenScamBench v3` (`benchmarks/datasets/synthetic_eval_v3.jsonl`).
+- Web UI `Call / Voicemail` tab and `Local Engine & Models Status` panel, verified across 5 headless Chrome Playwright E2E flows.
+- Browser extension shield icons (`16x16`, `48x48`, `128x128` PNG), `"short_name": "ScamDefense"`, store screenshot, and updated `.zip` bundles.
+- Static secret/policy hygiene scanner (`scripts/security_hygiene_check.py`), `.github/workflows/security.yml`, `.github/workflows/release.yml`, and `llms.txt` / Schema.org SEO+AEO+GEO metadata.
+
 ## [0.4.0] - 2026-12-16 (Milestone 4 Global Ecosystem & Enterprise)
 
 ### Added

@@ -13,7 +13,7 @@
 
 ## Key Capabilities
 - **Strictly Offline URL & Homograph Analysis:** Detects Punycode (`xn--`), Unicode lookalikes, typosquatting, `@` userinfo deception, raw/private/metadata IPs, URL shorteners, and dangerous URI schemes with zero outbound network calls.
-- **Multimodal & Multilingual Scam Detection:** Analyzes SMS/chat text (phishing, gift cards, employment/task scams, romance/pig-butchering, crypto seed-phrase fraud, prompt injection) across 10 languages (`en`, `es`, `fr`, `de`, `pt`, `ar`, `ur`, `hi`, `id`, `ru`), RFC 5322 `.eml` emails, OpenCV QR codes, local `RapidOCR` screenshot OCR, and voice-scam transcripts.
+- **Multimodal & Multilingual Scam Detection:** Analyzes SMS/chat text (phishing, gift cards, BEC wire fraud, employment/task scams, romance/pig-butchering, crypto seed-phrase fraud, prompt injection) across 14 languages (`en`, `es`, `fr`, `de`, `pt`, `ar`, `ur`, `hi`, `id`, `ru`, `zh`, `ja`, `tr`, `vi`), RFC 5322 `.eml` emails, OpenCV QR codes, local `RapidOCR` screenshot OCR, and voice-scam transcripts.
 - **Explainable Risk Assessments:** Returns `analysis_id`, `risk_category` (never `"safe"`), uncalibrated `0-100` `risk_score`, `uncertainty`, detected indicators, evidence snippets, detector versions, recommended actions, and limitations.
 - **Open Threat Intelligence:** STIX 2.1 bundle export, read-only TAXII 2.1 endpoints (`/taxii2/`), MISP Event exchange, HMAC-SHA256 & Ed25519 indicator signing, and anti-PII quorum-moderated community reporting.
 

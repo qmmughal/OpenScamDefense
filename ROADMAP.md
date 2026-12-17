@@ -36,7 +36,16 @@
 
 ## Milestone 4 — Global Threat Intelligence Ecosystem (Completed in `0.4.0`)
 
-- [x] Threat intelligence exchange: STIX 2.1 / TAXII 2.1 read-only endpoints (`api/taxii.py`), MISP Event exchange (`protocol/misp_exchange.py`), and HMAC-SHA256 signing (`protocol/signing.py`)
-- [x] Moderated community indicator workflow with anti-PII, protected-domain anti-poisoning guard, quorum=2 review, and revocation (`core/community.py`)
+- [x] Threat intelligence exchange: STIX 2.1 / TAXII 2.1 read-only endpoints (`api/taxii.py`), MISP Event exchange (`protocol/misp_exchange.py`), and HMAC-SHA256 & Ed25519 signing (`protocol/signing.py`)
+- [x] Moderated community indicator workflow with anti-PII, protected-domain anti-poisoning guard, quorum=2 review, `X-OSD-Moderator-Token` auth, and revocation (`core/community.py`)
 - [x] Optional PostgreSQL multi-user persistence adapter (`core/storage_postgres.py`) & SIEM CEF/JSON exporter (`examples/enterprise/siem_cef_exporter.py`)
-- [x] Mobile companion PWA manifest/service worker (`web/public/`) & Capacitor scaffold (`mobile/`) + audio/voicemail transcript scam analyzer (`detectors/audio_scam.py`)
+- [x] Mobile companion PWA manifest/service worker (`web/public/`) & Capacitor scaffold (`mobile/`) + audio/voicemail transcript & acoustic analyzer (`detectors/audio_scam.py`)
+
+## Phase 5 — Quantized INT8, 14-Language Stress Suite, UI Parity & Release Automation
+
+- [x] Dynamic INT8 quantized ONNX artifact (`models/artifacts/osd_text_mlp_v1_int8.onnx`) + 10-bin ECE & Brier Score calibration comparison (`benchmarks/compare_providers.py`)
+- [x] 14-language packs (added `zh`, `ja`, `tr`, `vi`) + BEC wire-change detection + `OpenScamBench v3` (`benchmarks/datasets/synthetic_eval_v3.jsonl`)
+- [x] Full Web UI modality parity (`Call / Voicemail` tab + `Local Engine & Models Status` panel) verified across 5 Chrome E2E user flows
+- [x] Browser extension shield icons (`16`/`48`/`128` PNG), `"short_name"`, and store promotional screenshot
+- [x] Static secret-hygiene scanner (`scripts/security_hygiene_check.py`), security CI, and tag-triggered release workflow (`.github/workflows/release.yml`)
+- [x] Live distributions published across GitHub (`qmmughal/OpenScamDefense`), PyPI (`openscamdefense`, `openscamdefense-sdk`), npm (`@qmmughal/openscamdefense-sdk`), and Hugging Face (`OpenScamDefense` Space, `openscamdefense-model`, `openscamdefense-datasets`)

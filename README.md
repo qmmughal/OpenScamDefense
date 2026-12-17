@@ -23,9 +23,9 @@
 ## Key Capabilities
 
 - **Offline Phishing URL & Homograph Checker:** Detects Punycode (`xn--`), Cyrillic/Greek Unicode homographs, leetspeak/edit-distance typosquatting, `@` userinfo deception, raw/private/metadata IPs, URL shorteners, and dangerous schemes (`javascript:`, `data:`) with **zero outbound network requests**.
-- **Explainable Text & Social-Engineering Detection:** Identifies phishing/OTP harvesting, gift-card & advance-fee fraud, government/bank/postal impersonation, employment task scams, romance/pig-butchering grooming, crypto seed-phrase theft, fake shopping, and prompt-injection attempts across **10 languages** (`en`, `es`, `fr`, `de`, `pt`, `ar`, `ur`, `hi`, `id`, `ru`).
+- **Explainable Text & Social-Engineering Detection:** Identifies phishing/OTP harvesting, gift-card, BEC wire-change & advance-fee fraud, government/bank/postal impersonation, employment task scams, romance/pig-butchering grooming, crypto seed-phrase theft, fake shopping, and prompt-injection attempts across **14 languages** (`en`, `es`, `fr`, `de`, `pt`, `ar`, `ur`, `hi`, `id`, `ru`, `zh`, `ja`, `tr`, `vi`).
 - **Multimodal Offline Inspection:** Parses RFC 5322 `.eml` headers/HTML anchors/dangerous attachment filenames, extracts QR codes with OpenCV, performs local CPU screenshot OCR (`RapidOCR`), and inspects voice-scam transcripts + PCM WAV acoustic heuristics.
-- **Local AI Model Registry:** Supports deterministic rule-only mode, CPU Naive Bayes (`LocalStatisticalProvider`), verified `osd_text_mlp_v1.onnx` (`ONNXProvider`), and local-only `HFTransformersProvider` / localhost `OllamaProvider` with mandatory SHA-256 checksums and `trust_remote_code=False`.
+- **Local AI Model Registry:** Supports deterministic rule-only mode, CPU Naive Bayes (`LocalStatisticalProvider`), verified FP32 & INT8 quantized `osd_text_mlp_v1` (`ONNXProvider`), and local-only `HFTransformersProvider` / localhost `OllamaProvider` with mandatory SHA-256 checksums and `trust_remote_code=False`.
 - **Open Threat Intelligence & Enterprise:** STIX 2.1 bundle export, read-only TAXII 2.1 endpoints (`/taxii2/`), MISP Event import/export, HMAC-SHA256 & Ed25519 indicator signing, anti-PII quorum-moderated community reporting, SIEM CEF/JSON export, and optional PostgreSQL persistence.
 
 ## 5-Minute Quickstart
@@ -63,8 +63,9 @@ npm run dev
 
 ## Observed `OpenScamBench` Synthetic Results
 
-- **`synthetic_eval_v1.jsonl` (64 samples — 44 scam, 20 legitimate):** `RuleOnlyProvider` & `LocalStatisticalProvider` achieved `Accuracy: 1.0000`, `F1: 1.0000`, `FPR: 0.0000`; `ONNXProvider` (`osd_text_mlp_v1.onnx`) achieved `Accuracy: 0.9844`, `F1: 0.9888`, `FPR: 0.0500` ([model_comparison.md](benchmarks/results/model_comparison.md)).
-- **`synthetic_eval_v2.jsonl` (40 multimodal & 10-language samples — text, URL, `.eml`, QR):** All three local providers achieved `Accuracy: 1.0000`, `F1: 1.0000`, `FPR: 0.0000` ([latest_report_v2.md](benchmarks/results/latest_report_v2.md)).
+- **`synthetic_eval_v1.jsonl` (64 samples — 44 scam, 20 legitimate):** `RuleOnlyProvider` & `LocalStatisticalProvider` achieved `Accuracy: 1.0000`, `F1: 1.0000`, `FPR: 0.0000`; `ONNXProvider` (both FP32 & INT8) achieved `Accuracy: 0.9844`, `F1: 0.9888`, `FPR: 0.0500`, `ECE: 0.1458`, `Brier: 0.0406` ([model_comparison.md](benchmarks/results/model_comparison.md)).
+- **`synthetic_eval_v2.jsonl` (40 multimodal & 10-language samples — text, URL, `.eml`, QR):** All four local providers achieved `Accuracy: 1.0000`, `F1: 1.0000`, `FPR: 0.0000` ([model_comparison.md](benchmarks/results/model_comparison.md)).
+- **`synthetic_eval_v3.jsonl` (24 stress samples — CJK/Turkish/Vietnamese, audio voicemails, BEC, adversarial):** `Accuracy: 1.0000`, `Precision: 1.0000`, `Recall: 1.0000`, `F1: 1.0000`, `Legitimate FPR: 0.0000` ([latest_report_v3.md](benchmarks/results/latest_report_v3.md)).
 
 *Note:* Both synthetic suites measure baseline coverage across known authored patterns and hard-negative legitimate messages; real-world unseen scam distributions will exhibit lower recall, and raw audio transcription, neural Hugging Face transformer weights, and PostgreSQL drivers remain optional host dependencies.
 

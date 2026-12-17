@@ -1,0 +1,25 @@
+name: Security & Privacy Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  security-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run static secret & policy invariant check
+        run: python scripts/security_hygiene_check.py
+      - name: Validate datasets for PII and leakage
+        run: python datasets/validate_dataset.py
+      - name: Check npm dependency advisories (web)
+        working-directory: web
+        run: npm audit --audit-level=high

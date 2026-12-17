@@ -18,14 +18,17 @@ jobs:
         run: |
           python -m pip install -e .
           python -m pip install -e sdk/python
+      - name: Run static security hygiene check
+        run: python scripts/security_hygiene_check.py
       - name: Run Python test suite
         run: python -m unittest discover -s tests -v
       - name: Validate dataset privacy & leakage
         run: python datasets/validate_dataset.py
-      - name: Run OpenScamBench v1 and v2
+      - name: Run OpenScamBench v1, v2, and v3
         run: |
           openscamdefense benchmark
           openscamdefense benchmark --dataset benchmarks/datasets/synthetic_eval_v2.jsonl
+          openscamdefense benchmark --dataset benchmarks/datasets/synthetic_eval_v3.jsonl
 
   js-ts-and-web:
     runs-on: ubuntu-latest
@@ -39,8 +42,10 @@ jobs:
           cd web && npm ci && cd ..
           ./web/node_modules/.bin/tsc -p sdk/typescript/tsconfig.json
           node --test sdk/typescript/test/client.test.mjs
-      - name: Test browser extension analyzer
-        run: node --test browser-extension/test/analyzer.test.mjs
+      - name: Test browser extension & static HF Space
+        run: |
+          node --test browser-extension/test/analyzer.test.mjs
+          node --test huggingface/space-static/test/analyzer.test.mjs
       - name: Typecheck and build Web UI
         run: |
           cd web

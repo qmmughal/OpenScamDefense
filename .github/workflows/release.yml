@@ -1,0 +1,78 @@
+name: Release Packages
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install build & test dependencies
+        run: |
+          python -m pip install -e . build twine
+          python -m pip install -e sdk/python
+      - name: Run security, dataset, and unit tests
+        run: |
+          python scripts/security_hygiene_check.py
+          python datasets/validate_dataset.py
+          python -m unittest discover -s tests -v
+      - name: Build & check Python wheels/sdists
+        run: |
+          python -m build --outdir release/pypi-core .
+          python -m build --outdir release/pypi-sdk sdk/python
+          twine check release/pypi-core/* release/pypi-sdk/*
+      - name: Build TypeScript SDK & browser extension zips
+        run: |
+          cd web && npm ci && cd ..
+          ./web/node_modules/.bin/tsc -p sdk/typescript/tsconfig.json
+          node --test sdk/typescript/test/client.test.mjs
+          node --test browser-extension/test/analyzer.test.mjs
+          mkdir -p release/npm release/extensions
+          cd sdk/typescript && npm pack --pack-destination ../../release/npm && cd ../..
+          python -c "import zipfile, pathlib; ext=pathlib.Path('browser-extension'); out=pathlib.Path('release/extensions');
+          [zipfile.ZipFile(out/f'openscamdefense-chrome-edge-{tag}.zip','w',zipfile.ZIP_DEFLATED).write(p,p.relative_to(ext).as_posix()) for tag in ['${{ github.ref_name }}'] for p in ext.rglob('*') if p.is_file() and 'test' not in p.parts and p.name!='manifest.firefox.json']"
+      - name: Publish GitHub Release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/pypi-core/*
+            release/pypi-sdk/*
+            release/npm/*
+            release/extensions/*
+
+  pypi-publish:
+    needs: build-and-release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build packages
+        run: |
+          python -m pip install build
+          python -m build --outdir dist-core .
+          python -m build --outdir dist-sdk sdk/python
+      - name: Publish core to PyPI via Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist-core/
+      - name: Publish SDK to PyPI via Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist-sdk/
