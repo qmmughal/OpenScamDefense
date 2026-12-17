@@ -64,6 +64,7 @@ def main(paths: Iterable[str]) -> int:
             root / "models" / "synthetic_train_v1.jsonl",
             root / "benchmarks" / "datasets" / "synthetic_eval_v1.jsonl",
             root / "benchmarks" / "datasets" / "synthetic_eval_v2.jsonl",
+            root / "benchmarks" / "datasets" / "synthetic_eval_v3.jsonl",
         ]
     )
 
@@ -89,6 +90,7 @@ def main(paths: Iterable[str]) -> int:
         for eval_file in (
             root / "benchmarks" / "datasets" / "synthetic_eval_v1.jsonl",
             root / "benchmarks" / "datasets" / "synthetic_eval_v2.jsonl",
+            root / "benchmarks" / "datasets" / "synthetic_eval_v3.jsonl",
         ):
             if not eval_file.exists():
                 continue

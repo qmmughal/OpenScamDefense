@@ -20,6 +20,10 @@ class TestMultilingualAndLocalML(unittest.TestCase):
             ("hi", "आपका खाता बंद हो जाएगा, तुरंत केवाईसी अपडेट करें।"),
             ("id", "Akun Anda telah diblokir, kirim kode OTP sekarang."),
             ("ru", "Ваш счет заблокирован, срочно сообщите код из смс."),
+            ("zh", "您的银行账户已被冻结，请立即验证身份并告知验证码。"),
+            ("ja", "アカウントが停止されました。本人確認が必要です。"),
+            ("tr", "Hesabiniz askiya alindi. Kimliginizi dogrulayin."),
+            ("vi", "Tài khoản của bạn bị khóa, vui lòng xác minh danh tính."),
         ]
         for lang, text in cases:
             res = pipeline.analyze_text(text, language_hint=lang)
@@ -34,6 +38,10 @@ class TestMultilingualAndLocalML(unittest.TestCase):
         for lang, text in [
             ("pt", "Bom dia Ana, vamos tomar cafe amanha as dez horas."),
             ("id", "Selamat pagi Budi, rapat tim dimulai pukul sembilan."),
+            ("zh", "你好李明，明天上午十点我们在会议室讨论日程。"),
+            ("ja", "佐藤さん、明日の会議資料を共有フォルダに保存しました。"),
+            ("tr", "Merhaba Emre, yarin saat ikide kutuphanede bulusalim."),
+            ("vi", "Chao Minh, chieu nay chung ta di an toi cung nhom nhe."),
         ]:
             res = pipeline.analyze_text(text, language_hint=lang)
             self.assertEqual(res.risk_category, RiskCategory.LOW)

@@ -101,6 +101,10 @@ class OpenScamBenchRunner:
             return self.pipeline.analyze_email(
                 sample.content or "", language_hint=sample.language
             )
+        if sample.input_type == "audio":
+            return self.pipeline.analyze_audio_transcript(
+                sample.content or "", language_hint=sample.language
+            )
         if sample.input_type == "qr":
             enc = cv2.QRCodeEncoder.create()
             mat = enc.encode(sample.url or sample.content or "")

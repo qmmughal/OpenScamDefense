@@ -33,6 +33,19 @@ class TestOpenScamBench(unittest.TestCase):
         self.assertGreaterEqual(report["recall"], 0.90)
         self.assertLessEqual(report["false_positive_rate"], 0.05)
 
+    def test_synthetic_eval_v3_stress_suite(self) -> None:
+        v3_path = (
+            Path(__file__).resolve().parent.parent
+            / "benchmarks"
+            / "datasets"
+            / "synthetic_eval_v3.jsonl"
+        )
+        runner = OpenScamBenchRunner(dataset_path=v3_path)
+        report = runner.run()
+        self.assertEqual(report["total_samples"], 24)
+        self.assertGreaterEqual(report["recall"], 0.90)
+        self.assertLessEqual(report["false_positive_rate"], 0.05)
+
     def test_detects_duplicate_sample_leakage(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             dup_file = Path(tmpdir) / "dup.jsonl"

@@ -40,9 +40,9 @@ def _compile(exprs: Sequence[str]) -> Tuple[Pattern[str], ...]:
 # Negative context guard for legitimate 2FA/security notices that warn users NOT to share codes
 _BENIGN_OTP_WARNING_GUARDS = _compile(
     [
-        r"\b(?:never|do\s+not|don't)\s+(?:share|give|send|tell)\s+(?:this|your)\s+(?:code|otp|pin|password)\b",
-        r"\bno\s+representative\s+will\s+(?:ever\s+)?ask\s+for\s+(?:this|your)\s+(?:code|otp|pin)\b",
-        r"\bif\s+you\s+did\s+not\s+request\s+this\s+code\b",
+        r"\b(?:never|do\s+not|don't)\s+(?:share|give|send|tell)\s+(?:this|your)\s+(?:one[- ]time\s+|verification\s+|2fa\s+|security\s+)?(?:passcode|password|code|otp|pin)\b",
+        r"\bno\s+representative\s+will\s+(?:ever\s+)?ask\s+for\s+(?:this|your)\s+(?:one[- ]time\s+|verification\s+|2fa\s+|security\s+)?(?:passcode|password|code|otp|pin)\b",
+        r"\bif\s+you\s+did\s+not\s+request\s+this\s+(?:code|passcode|otp)\b",
     ]
 )
 
@@ -85,6 +85,7 @@ _TEXT_RULES: Tuple[_TextRule, ...] = (
                 r"\b(?:read|send|photo(?:graph)?)\s+(?:the\s+)?(?:claim\s+code|card\s+numbers?|pin\s+on\s+the\s+back)\b",
                 r"\b(?:advance\s+fee|processing\s+fee|clearance\s+fee|release\s+fee|tax\s+fee)\b.{0,45}\b(?:claim|unlock|release|receive)\b",
                 r"\b(?:overpaid|accidental\s+refund|refund\s+error)\b.{0,45}\b(?:send\s+back|return\s+the\s+difference|wire|gift\s+card)\b",
+                r"\b(?:updated\s+(?:wire|bank|ach)\s+(?:instructions|account|details)|wire\s+transfer\s+updated)\b.{0,60}\b(?:invoice|payment|vendor|immediately|today)\b",
             ]
         ),
     ),
@@ -274,6 +275,14 @@ _TEXT_RULES: Tuple[_TextRule, ...] = (
                 r"(?:आपका\s+खाता\s+बंद|केवाईसी\s+अपडेट|ओटीपी\s+बताएं|लॉटरी\s+जीती)",
                 # Russian
                 r"(?:ваш\s+сч[её]т\s+заблокирован|подтвердите\s+личность|сообщите\s+код\s+из\s+смс|безопасный\s+сч[её]т)",
+                # Chinese (Simplified / Traditional)
+                r"(?:您的(?:银行)?账户已被(?:冻结|停用|限制)|请立即验证身份|告知验证码|快递异常(?:需|请)点击|安全账户转账)",
+                # Japanese
+                r"(?:アカウントが(?:停止|凍結|制限)されました|本人確認が必要|認証コード(?:を|の)入力|不在(?:のため|荷物)|お支払い方法の更新)",
+                # Turkish
+                r"\b(?:hesab[ıi]n[ıi]z\s+(?:ask[ıi]ya\s+al[ıi]nd[ıi]|bloke\s+edildi)|kimli[ğg]inizi\s+do[ğg]rulay[ıi]n|kargo\s+[üu]creti|do[ğg]rulama\s+kodunu\s+payla[şs])\b",
+                # Vietnamese
+                r"\b(?:tài\s+khoản\s+(?:của\s+bạn\s+)?(?:bị\s+khóa|tạm\s+ngưng)|xác\s+minh\s+danh\s+tính|gửi\s+mã\s+otp|phí\s+giao\s+hàng)\b",
             ]
         ),
     ),

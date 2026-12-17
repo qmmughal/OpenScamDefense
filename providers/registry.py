@@ -59,7 +59,7 @@ class ModelRegistry:
                 provider=ProviderKind.RULE_ONLY,
                 license="Apache-2.0",
                 min_ram_gb=0.1,
-                languages=["en", "es", "fr", "de", "pt", "ar", "ur", "hi", "id", "ru"],
+                languages=["en", "es", "fr", "de", "pt", "ar", "ur", "hi", "id", "ru", "zh", "ja", "tr", "vi"],
                 trust_remote_code=False,
                 description="Zero-download rule, email, QR, and structural URL analyzer.",
                 limitations=["Deterministic rules cannot generalize to completely novel wording without updates."],
