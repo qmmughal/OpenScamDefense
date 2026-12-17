@@ -21,6 +21,7 @@ COPY providers ./providers
 COPY api ./api
 COPY cli ./cli
 COPY protocol ./protocol
+COPY intelligence ./intelligence
 COPY benchmarks ./benchmarks
 COPY models ./models
 COPY rules ./rules
