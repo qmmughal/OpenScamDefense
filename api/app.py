@@ -5,6 +5,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import re
 import time
 from collections import OrderedDict, deque
 from pathlib import Path
@@ -40,7 +41,20 @@ from openscamdefense.core.models import (
 from openscamdefense.core.pipeline import DetectionPipeline
 from openscamdefense.core.security import InputValidationError, validate_analysis_id
 from openscamdefense.core.storage import SQLiteAnalysisStore
+from openscamdefense.detectors.conversation import (
+    ConversationAnalysisResult,
+    SQLiteConversationStore,
+)
+from openscamdefense.detectors.conversation.storage import ConversationSummaryItem
+from openscamdefense.detectors.document import (
+    DocumentAnalysisResult,
+    DocumentValidationError,
+    MAX_DOCUMENT_BYTES,
+)
 from openscamdefense.detectors.qr_and_image import MAX_IMAGE_BYTES, ImageValidationError
+from openscamdefense.detectors.voice import VoiceAnalysisResult
+from openscamdefense.providers.audio import MAX_VOICE_BYTES, VoiceValidationError
+from openscamdefense.providers.stt import ConsentRequiredError, discover_local_stt_backends
 from openscamdefense.providers.hf_provider import HFTransformersProvider
 from openscamdefense.providers.local_statistical import LocalStatisticalProvider
 from openscamdefense.providers.ollama_provider import OllamaProvider
@@ -49,7 +63,9 @@ from openscamdefense.providers.registry import ModelRegistry
 from openscamdefense.providers.rule_only import RuleOnlyProvider
 
 MAX_JSON_BODY_BYTES = 256 * 1024  # 256 KB for JSON text/email payloads
-MAX_UPLOAD_BODY_BYTES = MAX_IMAGE_BYTES + 1024 * 1024  # 11 MB multipart cap
+MAX_UPLOAD_BODY_BYTES = MAX_IMAGE_BYTES + 1024 * 1024  # 11 MB image cap
+MAX_DOCUMENT_UPLOAD_BODY_BYTES = MAX_DOCUMENT_BYTES + 1024 * 1024  # 16 MB doc cap
+MAX_VOICE_UPLOAD_BODY_BYTES = MAX_VOICE_BYTES + 1024 * 1024  # 26 MB voice cap
 MAX_RATE_LIMIT_BUCKETS = 10_000
 
 
@@ -85,6 +101,13 @@ class EmailAnalyzePayload(BaseModel):
 
 class AudioTranscriptPayload(BaseModel):
     transcript: str = Field(..., min_length=5, max_length=50_000)
+    language_hint: Optional[str] = Field(default=None, max_length=16)
+    save_to_history: bool = False
+
+
+class ConversationAnalyzePayload(BaseModel):
+    raw_content: str = Field(..., min_length=3, max_length=50_000)
+    format_hint: str = Field(default="auto", max_length=32)
     language_hint: Optional[str] = Field(default=None, max_length=16)
     save_to_history: bool = False
 
@@ -201,6 +224,11 @@ def create_app(
     if community_db_path is None and db_path is not None:
         community_db_path = Path(db_path).parent / "community.db"
     community_store = CommunityReportStore(db_path=community_db_path)
+    conversation_db_path = Path(db_path).parent / "conversations.db" if db_path is not None else None
+    conversation_store = SQLiteConversationStore(
+        db_path=conversation_db_path,
+        encryption_key=storage_encryption_key,
+    )
     pipeline = DetectionPipeline(store=store)
     registry = ModelRegistry()
     active_auth = auth_config if auth_config is not None else AuthConfig.from_env()
@@ -277,11 +305,14 @@ def create_app(
     @app.middleware("http")
     async def security_and_rate_limit_middleware(request: Request, call_next):
         client_ip = request.client.host if request.client else "unknown"
-        max_bytes = (
-            MAX_UPLOAD_BODY_BYTES
-            if request.url.path == "/api/v1/analyze/image"
-            else MAX_JSON_BODY_BYTES
-        )
+        if request.url.path == "/api/v1/analyze/image":
+            max_bytes = MAX_UPLOAD_BODY_BYTES
+        elif request.url.path == "/api/v1/analyze/document":
+            max_bytes = MAX_DOCUMENT_UPLOAD_BODY_BYTES
+        elif request.url.path == "/api/v1/analyze/voice":
+            max_bytes = MAX_VOICE_UPLOAD_BODY_BYTES
+        else:
+            max_bytes = MAX_JSON_BODY_BYTES
         content_length = request.headers.get("content-length")
         if content_length and content_length.isdigit() and int(content_length) > max_bytes:
             audit.record("payload_too_large", "denied", client_ip=client_ip, details={"path": request.url.path})
@@ -623,6 +654,149 @@ def create_app(
             )
         except (InputValidationError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/analyze/conversation", response_model=ConversationAnalysisResult, tags=["multimodal"])
+    def analyze_conversation_endpoint(
+        payload: ConversationAnalyzePayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> ConversationAnalysisResult:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        try:
+            return pipeline.analyze_conversation(
+                raw_content=payload.raw_content,
+                format_hint=payload.format_hint,
+                language_hint=payload.language_hint,
+                save_to_history=payload.save_to_history,
+                owner_id=principal.subject,
+                tenant_id=principal.tenant_id,
+                conversation_store=conversation_store,
+            )
+        except (InputValidationError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get("/api/v1/conversations", response_model=List[ConversationSummaryItem], tags=["multimodal"])
+    def list_conversations(
+        request: Request,
+        limit: int = Query(default=50, ge=1, le=200),
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> List[ConversationSummaryItem]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        return conversation_store.list_recent(
+            limit=limit,
+            owner_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            allow_all_owners_in_tenant=(principal.role == Role.ADMIN),
+        )
+
+    @app.get("/api/v1/conversations/{conversation_id}", response_model=ConversationAnalysisResult, tags=["multimodal"])
+    def get_conversation_item(
+        conversation_id: str,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> ConversationAnalysisResult:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        if not re.fullmatch(r"conv_[0-9a-f]{14}", conversation_id):
+            raise HTTPException(status_code=422, detail="Invalid conversation_id format.")
+        item = conversation_store.get(
+            conversation_id,
+            owner_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            allow_all_owners_in_tenant=(principal.role == Role.ADMIN),
+        )
+        if not item:
+            raise HTTPException(status_code=404, detail="Conversation timeline not found.")
+        return item
+
+    @app.delete("/api/v1/conversations/{conversation_id}", tags=["multimodal"])
+    def delete_conversation_item(
+        conversation_id: str,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        if not re.fullmatch(r"conv_[0-9a-f]{14}", conversation_id):
+            raise HTTPException(status_code=422, detail="Invalid conversation_id format.")
+        deleted = conversation_store.delete(
+            conversation_id,
+            owner_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            allow_all_owners_in_tenant=(principal.role == Role.ADMIN),
+        )
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Conversation timeline not found.")
+        return {"deleted": True, "conversation_id": conversation_id}
+
+    @app.delete("/api/v1/conversations", tags=["multimodal"])
+    def clear_conversations(
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        removed = conversation_store.clear_all(
+            owner_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            allow_all_owners_in_tenant=(principal.role == Role.ADMIN),
+        )
+        return {"cleared": True, "deleted_count": removed}
+
+    @app.post("/api/v1/analyze/document", response_model=DocumentAnalysisResult, tags=["multimodal"])
+    async def analyze_document_endpoint(
+        request: Request,
+        file: UploadFile = File(...),
+        language_hint: Optional[str] = Form(default=None),
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> DocumentAnalysisResult:
+        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        raw_bytes = await file.read(MAX_DOCUMENT_BYTES + 1)
+        if len(raw_bytes) > MAX_DOCUMENT_BYTES:
+            raise HTTPException(status_code=413, detail="Uploaded document exceeds 15 MB limit.")
+        try:
+            return pipeline.analyze_document(
+                doc_bytes=raw_bytes,
+                filename=file.filename or "document",
+                language_hint=language_hint,
+            )
+        except (DocumentValidationError, InputValidationError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/analyze/voice", response_model=VoiceAnalysisResult, tags=["multimodal"])
+    async def analyze_voice_endpoint(
+        request: Request,
+        file: Optional[UploadFile] = File(default=None),
+        transcript: str = Form(default=""),
+        allow_stt_download: bool = Form(default=False),
+        language_hint: Optional[str] = Form(default=None),
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> VoiceAnalysisResult:
+        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        audio_bytes: Optional[bytes] = None
+        if file is not None:
+            audio_bytes = await file.read(MAX_VOICE_BYTES + 1)
+            if len(audio_bytes) > MAX_VOICE_BYTES:
+                raise HTTPException(status_code=413, detail="Uploaded audio exceeds 25 MB limit.")
+        try:
+            return pipeline.analyze_voice(
+                audio_bytes=audio_bytes,
+                transcript=transcript,
+                allow_stt_download=allow_stt_download,
+                language_hint=language_hint,
+            )
+        except ConsentRequiredError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except (VoiceValidationError, InputValidationError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get("/api/v1/voice/stt-backends", tags=["multimodal"])
+    def list_stt_backends() -> List[Dict[str, object]]:
+        return [b.model_dump() for b in discover_local_stt_backends()]
 
     @app.post("/api/v1/community/reports", response_model=CommunityReportRecord, tags=["community"])
     def submit_community_report(payload: CommunityReportSubmission) -> CommunityReportRecord:

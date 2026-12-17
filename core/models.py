@@ -20,6 +20,8 @@ class InputType(str, Enum):
     IMAGE = "image"
     QR = "qr"
     AUDIO = "audio"
+    CONVERSATION = "conversation"
+    DOCUMENT = "document"
 
 
 class RiskCategory(str, Enum):

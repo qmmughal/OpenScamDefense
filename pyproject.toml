@@ -80,7 +80,13 @@ packages = [
     "openscamdefense",
     "openscamdefense.core",
     "openscamdefense.detectors",
+    "openscamdefense.detectors.conversation",
+    "openscamdefense.detectors.document",
+    "openscamdefense.detectors.voice",
+    "openscamdefense.detectors.visual",
     "openscamdefense.providers",
+    "openscamdefense.providers.stt",
+    "openscamdefense.providers.audio",
     "openscamdefense.api",
     "openscamdefense.cli",
     "openscamdefense.protocol",
@@ -92,7 +98,13 @@ packages = [
 "openscamdefense" = "openscamdefense"
 "openscamdefense.core" = "core"
 "openscamdefense.detectors" = "detectors"
+"openscamdefense.detectors.conversation" = "detectors/conversation"
+"openscamdefense.detectors.document" = "detectors/document"
+"openscamdefense.detectors.voice" = "detectors/voice"
+"openscamdefense.detectors.visual" = "detectors/visual"
 "openscamdefense.providers" = "providers"
+"openscamdefense.providers.stt" = "providers/stt"
+"openscamdefense.providers.audio" = "providers/audio"
 "openscamdefense.api" = "api"
 "openscamdefense.cli" = "cli"
 "openscamdefense.protocol" = "protocol"
@@ -101,7 +113,7 @@ packages = [
 
 [tool.setuptools.package-data]
 "openscamdefense.benchmarks" = ["datasets/*.jsonl", "datasets/*.md"]
-"openscamdefense.rules" = ["schema/*.json", "common/*.json", "languages/*.json", "brands/*.json", "payments/*.json"]
+"openscamdefense.rules" = ["schema/*.json", "common/*.json", "languages/*.json", "brands/*.json", "payments/*.json", "specialized/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

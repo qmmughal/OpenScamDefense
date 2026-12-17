@@ -190,6 +190,7 @@ def load_canonical_text_rules(
     bundle_rel_paths: Sequence[str] = (
         "common/core_text_rules.json",
         "payments/payment_indicators.json",
+        "specialized/fraud_modules.json",
         "languages/multilingual_cues.json",
     ),
     now: Optional[datetime] = None,

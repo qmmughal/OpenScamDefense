@@ -26,6 +26,12 @@ from openscamdefense.detectors.audio_scam import (
     inspect_wav_offline,
 )
 from openscamdefense.detectors.base import AnalysisContext, BaseDetector
+from openscamdefense.detectors.conversation import (
+    ConversationAnalysisResult,
+    ConversationScamAnalyzer,
+    SQLiteConversationStore,
+)
+from openscamdefense.detectors.document import DocumentAnalysisResult, DocumentFraudDetector
 from openscamdefense.detectors.email_analyzer import EmailDetector, parse_email_offline
 from openscamdefense.detectors.qr_and_image import (
     OCRBackend,
@@ -34,8 +40,11 @@ from openscamdefense.detectors.qr_and_image import (
 )
 from openscamdefense.detectors.text_scam import TextScamDetector
 from openscamdefense.detectors.url_analyzer import OfflineURLDetector
+from openscamdefense.detectors.visual import VisualPhishingDetector
+from openscamdefense.detectors.voice import VoiceAnalysisResult, VoiceShieldAnalyzer
 from openscamdefense.providers.base import BaseModelProvider, ProviderKind
 from openscamdefense.providers.rule_only import RuleOnlyProvider
+from openscamdefense.providers.stt import TimestampedSTTBackend
 
 
 class DetectionPipeline:
@@ -56,12 +65,16 @@ class DetectionPipeline:
                 OfflineURLDetector(),
                 EmailDetector(),
                 QRAndImageDetector(),
+                VisualPhishingDetector(),
                 AudioScamDetector(),
             ]
         )
         self.provider: BaseModelProvider = provider or RuleOnlyProvider()
         self.store = store
         self.policy: SecurityPolicy = policy or SecurityPolicy()
+        self.conversation_analyzer = ConversationScamAnalyzer(policy=self.policy)
+        self.document_analyzer = DocumentFraudDetector(policy=self.policy)
+        self.voice_analyzer = VoiceShieldAnalyzer(policy=self.policy)
 
     def _run_context(
         self,
@@ -284,6 +297,57 @@ class DetectionPipeline:
             tenant_id=tenant_id,
         )
 
+    def analyze_conversation(
+        self,
+        raw_content: str,
+        format_hint: str = "auto",
+        language_hint: Optional[str] = None,
+        save_to_history: bool = False,
+        owner_id: str = "local",
+        tenant_id: str = "default",
+        conversation_store: Optional[SQLiteConversationStore] = None,
+    ) -> ConversationAnalysisResult:
+        """Analyze multi-turn WhatsApp/Telegram/email/SMS/transcript conversations offline."""
+        result = self.conversation_analyzer.analyze_raw(
+            sanitize_text(raw_content),
+            format_hint=format_hint,
+            language_hint=language_hint,
+        )
+        if save_to_history and conversation_store is not None:
+            conversation_store.save(result, owner_id=owner_id, tenant_id=tenant_id)
+        return result
+
+    def analyze_document(
+        self,
+        doc_bytes: bytes,
+        filename: str = "document",
+        language_hint: Optional[str] = None,
+    ) -> DocumentAnalysisResult:
+        """Analyze PDF, DOCX, or XLSX documents offline without executing macros/scripts."""
+        return self.document_analyzer.analyze_bytes(
+            doc_bytes=doc_bytes,
+            filename=filename,
+            language_hint=language_hint,
+        )
+
+    def analyze_voice(
+        self,
+        audio_bytes: Optional[bytes] = None,
+        transcript: str = "",
+        stt_backend: Optional[TimestampedSTTBackend] = None,
+        allow_stt_download: bool = False,
+        language_hint: Optional[str] = None,
+    ) -> VoiceAnalysisResult:
+        """Analyze voice audio (WAV/MP3/M4A/OGG) and/or transcripts with optional local STT."""
+        safe_transcript = sanitize_text(transcript) if transcript else ""
+        return self.voice_analyzer.analyze_voice(
+            audio_bytes=audio_bytes,
+            transcript=safe_transcript,
+            stt_backend=stt_backend,
+            allow_stt_download=allow_stt_download,
+            language_hint=language_hint,
+        )
+
     def analyze_image(
         self,
         image_bytes: bytes,
@@ -317,7 +381,7 @@ class DetectionPipeline:
             normalized_text=" ".join(raw_text.split()),
             extracted_urls=extracted_urls[:25],
             language_hint=language_hint,
-            metadata={"image_artifacts": artifacts},
+            metadata={"image_artifacts": artifacts, "image_bytes": image_bytes},
         )
         preview = f"Image {artifacts.format_name} ({artifacts.width}x{artifacts.height}), QRs={len(artifacts.qr_payloads)}"
         return self._run_context(
@@ -327,6 +391,57 @@ class DetectionPipeline:
             started,
             owner_id=owner_id,
             tenant_id=tenant_id,
+        )
+
+    def analyze_conversation(
+        self,
+        raw_content: str,
+        format_hint: str = "auto",
+        language_hint: Optional[str] = None,
+        save_to_history: bool = False,
+        owner_id: str = "local",
+        tenant_id: str = "default",
+        conversation_store: Optional[SQLiteConversationStore] = None,
+    ) -> ConversationAnalysisResult:
+        """Analyze multi-turn WhatsApp/Telegram/email/SMS/transcript conversations offline."""
+        result = self.conversation_analyzer.analyze_raw(
+            sanitize_text(raw_content),
+            format_hint=format_hint,
+            language_hint=language_hint,
+        )
+        if save_to_history and conversation_store is not None:
+            conversation_store.save(result, owner_id=owner_id, tenant_id=tenant_id)
+        return result
+
+    def analyze_document(
+        self,
+        doc_bytes: bytes,
+        filename: str = "document",
+        language_hint: Optional[str] = None,
+    ) -> DocumentAnalysisResult:
+        """Analyze PDF, DOCX, or XLSX documents offline without executing macros/scripts."""
+        return self.document_analyzer.analyze_bytes(
+            doc_bytes=doc_bytes,
+            filename=filename,
+            language_hint=language_hint,
+        )
+
+    def analyze_voice(
+        self,
+        audio_bytes: Optional[bytes] = None,
+        transcript: str = "",
+        stt_backend: Optional[TimestampedSTTBackend] = None,
+        allow_stt_download: bool = False,
+        language_hint: Optional[str] = None,
+    ) -> VoiceAnalysisResult:
+        """Analyze voice audio (WAV/MP3/M4A/OGG) and/or transcripts with optional local STT."""
+        safe_transcript = sanitize_text(transcript) if transcript else ""
+        return self.voice_analyzer.analyze_voice(
+            audio_bytes=audio_bytes,
+            transcript=safe_transcript,
+            stt_backend=stt_backend,
+            allow_stt_download=allow_stt_download,
+            language_hint=language_hint,
         )
 
     def analyze_qr(
@@ -376,4 +491,55 @@ class DetectionPipeline:
             started,
             owner_id=owner_id,
             tenant_id=tenant_id,
+        )
+
+    def analyze_conversation(
+        self,
+        raw_content: str,
+        format_hint: str = "auto",
+        language_hint: Optional[str] = None,
+        save_to_history: bool = False,
+        owner_id: str = "local",
+        tenant_id: str = "default",
+        conversation_store: Optional[SQLiteConversationStore] = None,
+    ) -> ConversationAnalysisResult:
+        """Analyze multi-turn WhatsApp/Telegram/email/SMS/transcript conversations offline."""
+        result = self.conversation_analyzer.analyze_raw(
+            sanitize_text(raw_content),
+            format_hint=format_hint,
+            language_hint=language_hint,
+        )
+        if save_to_history and conversation_store is not None:
+            conversation_store.save(result, owner_id=owner_id, tenant_id=tenant_id)
+        return result
+
+    def analyze_document(
+        self,
+        doc_bytes: bytes,
+        filename: str = "document",
+        language_hint: Optional[str] = None,
+    ) -> DocumentAnalysisResult:
+        """Analyze PDF, DOCX, or XLSX documents offline without executing macros/scripts."""
+        return self.document_analyzer.analyze_bytes(
+            doc_bytes=doc_bytes,
+            filename=filename,
+            language_hint=language_hint,
+        )
+
+    def analyze_voice(
+        self,
+        audio_bytes: Optional[bytes] = None,
+        transcript: str = "",
+        stt_backend: Optional[TimestampedSTTBackend] = None,
+        allow_stt_download: bool = False,
+        language_hint: Optional[str] = None,
+    ) -> VoiceAnalysisResult:
+        """Analyze voice audio (WAV/MP3/M4A/OGG) and/or transcripts with optional local STT."""
+        safe_transcript = sanitize_text(transcript) if transcript else ""
+        return self.voice_analyzer.analyze_voice(
+            audio_bytes=audio_bytes,
+            transcript=safe_transcript,
+            stt_backend=stt_backend,
+            allow_stt_download=allow_stt_download,
+            language_hint=language_hint,
         )

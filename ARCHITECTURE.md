@@ -17,9 +17,9 @@ OpenScamDefense is structured as a modular monorepo prioritizing:
 ai-scam-detector/
 ├── openscamdefense/       # Namespace bridge mapping monorepo modules cleanly
 ├── core/                  # Domain models, auth/RBAC, Fernet storage, audit log, PSL domain parser, canonical rule engine, policy, scoring & pipeline
-├── rules/                 # Canonical cross-platform JSON rule bundles, schemas, PSL subset, JS compiler & golden fixtures
-├── detectors/             # BaseDetector ABC, TextScamDetector, OfflineURLDetector, EmailDetector, QRAndImageDetector, AudioScamDetector
-├── providers/             # BaseModelProvider, ModelRegistry, RuleOnly, LocalStatistical, Ollama, ONNX, HF adapters
+├── rules/                 # Canonical cross-platform JSON rule bundles, specialized modules, PSL subset, JS compiler & golden fixtures
+├── detectors/             # BaseDetector ABC, Text/URL/Email/QR/Audio, plus Phase 7 conversation/, document/, voice/, visual/ & specialized.py
+├── providers/             # BaseModelProvider, ModelRegistry, RuleOnly, LocalStatistical, Ollama, ONNX, HF, plus Phase 7 stt/ & audio/
 ├── api/                   # FastAPI application, streaming size cap, LRU rate limiting, auth/RBAC & TAXII endpoints
 ├── cli/                   # Click + Rich CLI (`openscamdefense`)
 ├── web/                   # Accessible React + TypeScript + Vite web application (PWA)

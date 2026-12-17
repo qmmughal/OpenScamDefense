@@ -231,6 +231,128 @@ export const CANONICAL_BUNDLE = {
       "negativePatterns": []
     },
     {
+      "id": "fake_immigration_visa_scam",
+      "version": "1.0.0",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.68,
+      "correlationGroup": "authority_impersonation",
+      "title": "Fake immigration, work-visa, or passport guarantee lure",
+      "explanation": "Guaranteed work permits, fast-track embassy sponsorship, or upfront visa clearance fees via wire/crypto strongly indicate immigration fraud.",
+      "action": "Only apply and pay fees through official government immigration portals (.gov/.gc.ca/.gov.uk); never wire fees to agents promising guaranteed visas.",
+      "patterns": [
+        "\\b(?:guaranteed\\s+(?:work\\s+visa|schengen\\s+visa|green\\s+card|pr\\s+approval)|instant\\s+work\\s+permit)\\b.{0,55}\\b(?:pay\\s+now|processing\\s+fee|wire|whatsapp|telegram|deposit)\\b",
+        "\\b(?:embassy\\s+clearance|visa\\s+sponsorship\\s+fee|immigration\\s+bond)\\b.{0,45}\\b(?:gift\\s+card|crypto|western\\s+union|urgent)\\b"
+      ],
+      "negativePatterns": []
+    },
+    {
+      "id": "subscription_renewal_scam",
+      "version": "1.0.0",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.64,
+      "correlationGroup": "tech_support_scam",
+      "title": "Fake high-value subscription auto-renewal callback lure",
+      "explanation": "Claims an expensive annual software/streaming renewal was already charged and pressures you to call a toll-free refund number.",
+      "action": "Do not call phone numbers inside unexpected renewal invoices; log into your real account or check your bank statement directly.",
+      "patterns": [
+        "\\b(?:auto[- ]?renewal|subscription\\s+renewed|annual\\s+membership)\\b.{0,65}\\b(?:debited|charged\\s+\\$?\\d{3,4}|invoice\\s+#?)\\b.{0,65}\\b(?:call\\s+(?:now|toll[- ]?free|helpline)|cancel\\s+and\\s+refund)\\b"
+      ],
+      "negativePatterns": []
+    },
+    {
+      "id": "charity_disaster_impersonation",
+      "version": "1.0.0",
+      "category": "financial_fraud",
+      "severity": "high",
+      "weight": 0.62,
+      "correlationGroup": "irreversible_payment",
+      "title": "Unverified charity or disaster relief irreversible-payment request",
+      "explanation": "Scammers exploit disasters or orphanages by requesting urgent donations via gift cards, personal wallets, or direct crypto transfers.",
+      "action": "Donate only via independently verified official charity websites—never via gift cards or anonymous DMs.",
+      "patterns": [
+        "\\b(?:disaster\\s+relief|earthquake\\s+victims|war\\s+orphans|emergency\\s+charity)\\b.{0,55}\\b(?:gift\\s+card|send\\s+usdt|crypto\\s+wallet|telegram\\s+dm)\\b"
+      ],
+      "negativePatterns": []
+    },
+    {
+      "id": "account_recovery_scam",
+      "version": "1.0.0",
+      "category": "financial_fraud",
+      "severity": "critical",
+      "weight": 0.76,
+      "correlationGroup": "recovery_fraud",
+      "title": "Fraudulent 'account or stolen-crypto recovery' service",
+      "explanation": "Offers to hack back banned social accounts or recover stolen crypto via Telegram/WhatsApp for an upfront software or gas fee.",
+      "action": "Ignore 'crypto/account recovery' DMs—they are almost always secondary recovery scams.",
+      "patterns": [
+        "\\b(?:recover|retrieve|hack\\s+back)\\b.{0,45}\\b(?:stolen\\s+crypto|lost\\s+bitcoin|hacked\\s+instagram|disabled\\s+account)\\b.{0,55}\\b(?:whatsapp|telegram|dm\\s+me|software\\s+fee|upfront)\\b"
+      ],
+      "negativePatterns": []
+    },
+    {
+      "id": "fake_loan_advance_fee_scam",
+      "version": "1.0.0",
+      "category": "financial_fraud",
+      "severity": "high",
+      "weight": 0.66,
+      "correlationGroup": "irreversible_payment",
+      "title": "Advance-fee guaranteed loan lure",
+      "explanation": "Promising an instant no-credit-check loan while requiring an upfront 'insurance', 'activation', or 'processing' payment is an advance-fee scam.",
+      "action": "Never pay upfront fees, gift cards, or security deposits to receive a loan.",
+      "patterns": [
+        "\\b(?:guaranteed\\s+loan|instant\\s+loan\\s+approval|no\\s+credit\\s+check\\s+loan)\\b.{0,60}\\b(?:upfront\\s+fee|insurance\\s+fee|processing\\s+deposit|gift\\s+card|send\\s+first)\\b"
+      ],
+      "negativePatterns": []
+    },
+    {
+      "id": "social_media_impersonation_scam",
+      "version": "1.0.0",
+      "category": "phishing",
+      "severity": "high",
+      "weight": 0.64,
+      "correlationGroup": "credential_harvest",
+      "title": "Social media hijack ('help vote' / fake blue-badge / stolen reset link)",
+      "explanation": "Tricks victims into forwarding an account reset link or entering credentials to claim a verified badge or help a friend.",
+      "action": "Never screenshot or forward password-reset links or SMS codes to friends—their account may already be compromised.",
+      "patterns": [
+        "\\b(?:verified\\s+badge|blue\\s+tick\\s+approval|copyright\\s+violation\\s+notice)\\b.{0,55}\\b(?:appeal\\s+form|verify\\s+account|login\\s+now)\\b",
+        "\\b(?:accidentally\\s+sent\\s+you\\s+a\\s+(?:code|link)|screenshot\\s+(?:the|that)\\s+(?:link|code)|help\\s+me\\s+win\\s+(?:an\\s+)?influencer\\s+contest)\\b"
+      ],
+      "negativePatterns": []
+    },
+    {
+      "id": "wallet_drainer_approval_scam",
+      "version": "1.0.0",
+      "category": "crypto_fraud",
+      "severity": "critical",
+      "weight": 0.78,
+      "correlationGroup": "crypto_theft",
+      "title": "Web3 wallet-drainer unlimited approval or fake airdrop lure",
+      "explanation": "Coaxing users to sign unlimited token approvals (`setApprovalForAll`, `Permit2`) to claim surprise airdrops allows attackers to drain wallets.",
+      "action": "Never sign Permit2, SetApprovalForAll, or unknown wallet signatures for unsolicited airdrops.",
+      "patterns": [
+        "\\b(?:setApprovalForAll|permit2|unlimited\\s+token\\s+approval|connect\\s+wallet\\s+to\\s+claim\\s+airdrop|sign\\s+signature\\s+to\\s+unlock\\s+reward)\\b"
+      ],
+      "negativePatterns": []
+    },
+    {
+      "id": "fake_online_store_scam",
+      "version": "1.0.0",
+      "category": "fake_shopping",
+      "severity": "medium",
+      "weight": 0.5,
+      "correlationGroup": "off_platform_payment",
+      "title": "Fake liquidation online store demanding bank/crypto-only checkout",
+      "explanation": "Spoofed storefront liquidation ads offering 80–95% off while restricting payment to wire or crypto remove all buyer chargeback protection.",
+      "action": "Verify independent domain reviews and use credit-card/buyer-protected checkout on established merchant sites.",
+      "patterns": [
+        "\\b(?:closing\\s+down\\s+sale|warehouse\\s+liquidation)\\b.{0,50}\\b(?:(?:8|9)\\d%\\s+off)\\b.{0,50}\\b(?:bank\\s+transfer\\s+only|crypto\\s+only|no\\s+card\\s+payments)\\b"
+      ],
+      "negativePatterns": []
+    },
+    {
       "id": "multilingual_scam_cues",
       "version": "1.1.0",
       "category": "phishing",

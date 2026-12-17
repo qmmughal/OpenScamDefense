@@ -16,6 +16,7 @@ from openscamdefense.core.models import (
 )
 from openscamdefense.core.rule_engine import CanonicalRule, load_canonical_text_rules
 from openscamdefense.detectors.base import AnalysisContext, BaseDetector
+from openscamdefense.detectors.specialized import analyze_public_crypto_payload
 
 _ZERO_WIDTH_CHARS = {"\u200b", "\u200c", "\u200d", "\ufeff", "\u2060"}
 
@@ -162,6 +163,10 @@ class TextScamDetector(BaseDetector):
                     description="Tokens mixing Latin and Cyrillic/Greek scripts.",
                 )
             )
+
+        crypto_inds, crypto_evs = analyze_public_crypto_payload(deobfuscated, detector_name=self.name)
+        indicators.extend(crypto_inds)
+        evidence.extend(crypto_evs)
 
         return DetectorResult(
             detector_name=self.name,

@@ -18,6 +18,7 @@ from openscamdefense.benchmarks.runner import OpenScamBenchRunner, format_benchm
 from openscamdefense.core.models import AnalysisRequest, AnalysisResult, RiskCategory
 from openscamdefense.core.pipeline import DetectionPipeline
 from openscamdefense.core.storage import SQLiteAnalysisStore
+from openscamdefense.detectors.conversation import SQLiteConversationStore
 from openscamdefense.providers.hf_provider import HFTransformersProvider
 from openscamdefense.providers.local_statistical import LocalStatisticalProvider
 from openscamdefense.providers.ollama_provider import OllamaProvider
@@ -179,6 +180,57 @@ def analyze_combined_cmd(text: Optional[str], url: Optional[str], as_json: bool,
         click.echo(result.model_dump_json(indent=2))
     else:
         _render_result(result)
+
+
+@main.command("analyze-conversation")
+@click.argument("conversation_file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--format-hint", default="auto", show_default=True, help="auto, whatsapp, telegram, email_thread, transcript")
+@click.option("--save", is_flag=True, help="Save encrypted conversation timeline locally.")
+@click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
+def analyze_conversation_cmd(conversation_file: Path, format_hint: str, save: bool, as_json: bool) -> None:
+    """Analyze an exported WhatsApp/Telegram/SMS/email conversation for grooming and escalation."""
+    pipeline = DetectionPipeline()
+    conv_store = SQLiteConversationStore() if save else None
+    result = pipeline.analyze_conversation(
+        conversation_file.read_text(encoding="utf-8", errors="ignore"),
+        format_hint=format_hint,
+        save_to_history=save,
+        conversation_store=conv_store,
+    )
+    if as_json:
+        click.echo(result.model_dump_json(indent=2))
+    else:
+        console.print(Panel(f"{result.risk_category.value.upper()} ({result.risk_score}/100)\n\n{result.summary}", title=f"Conversation Timeline ({result.conversation_id})"))
+
+
+@main.command("analyze-document")
+@click.argument("doc_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
+def analyze_document_cmd(doc_path: Path, as_json: bool) -> None:
+    """Inspect a PDF, DOCX, or XLSX file offline without executing macros or scripts."""
+    pipeline = DetectionPipeline()
+    result = pipeline.analyze_document(doc_path.read_bytes(), filename=doc_path.name)
+    if as_json:
+        click.echo(result.model_dump_json(indent=2))
+    else:
+        console.print(Panel(f"{result.risk_category.value.upper()} ({result.risk_score}/100)\n\n{result.summary}", title=f"Document Inspection ({result.format_name})"))
+
+
+@main.command("analyze-voice")
+@click.option("--audio", "audio_path", type=click.Path(exists=True, dir_okay=False, path_type=Path), default=None, help="Optional WAV/MP3/M4A/OGG path.")
+@click.option("--transcript", default="", help="Optional call/voicemail transcript.")
+@click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
+def analyze_voice_cmd(audio_path: Optional[Path], transcript: str, as_json: bool) -> None:
+    """Inspect a voice recording and/or call transcript offline."""
+    if not audio_path and not transcript:
+        raise click.UsageError("Provide at least --audio or --transcript.")
+    pipeline = DetectionPipeline()
+    raw_bytes = audio_path.read_bytes() if audio_path else None
+    result = pipeline.analyze_voice(audio_bytes=raw_bytes, transcript=transcript)
+    if as_json:
+        click.echo(result.model_dump_json(indent=2))
+    else:
+        console.print(Panel(f"{result.risk_category.value.upper()} ({result.risk_score}/100)\n\n{result.summary}", title="Voice Scam Shield"))
 
 
 @main.group("models")

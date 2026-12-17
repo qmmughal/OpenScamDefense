@@ -21,6 +21,7 @@ TARGETS = (
 def build_js_source() -> str:
     core = json.loads((RULES_DIR / "common" / "core_text_rules.json").read_text(encoding="utf-8"))
     payments = json.loads((RULES_DIR / "payments" / "payment_indicators.json").read_text(encoding="utf-8"))
+    specialized = json.loads((RULES_DIR / "specialized" / "fraud_modules.json").read_text(encoding="utf-8"))
     multilingual = json.loads((RULES_DIR / "languages" / "multilingual_cues.json").read_text(encoding="utf-8"))
     brands = json.loads((RULES_DIR / "brands" / "protected_brands.json").read_text(encoding="utf-8"))
     psl = json.loads((RULES_DIR / "common" / "public_suffix_subset.json").read_text(encoding="utf-8"))
@@ -30,7 +31,7 @@ def build_js_source() -> str:
     }
 
     compiled_rules = []
-    for bundle in (core, payments, multilingual):
+    for bundle in (core, payments, specialized, multilingual):
         for entry in bundle.get("rules", []):
             neg_list = list(entry.get("negative_patterns", []) or [])
             ref = entry.get("negative_patterns_ref")
