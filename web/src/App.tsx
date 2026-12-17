@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  analyzeAudioTranscript,
   analyzeCombined,
   analyzeEmail,
   analyzeImage,
@@ -9,12 +10,14 @@ import {
   deleteHistoryItem,
   fetchHistory,
   fetchHistoryItem,
+  fetchSystemInfo,
+  type SystemInfoSnapshot,
 } from "./api/client";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { RiskResultCard } from "./components/RiskResultCard";
 import type { AnalysisResult, HistorySummaryItem } from "./types/analysis";
 
-type ActiveTab = "text" | "url" | "combined" | "email" | "image" | "history";
+type ActiveTab = "text" | "url" | "combined" | "email" | "image" | "audio" | "history";
 
 const SAFE_EXAMPLES = [
   {
@@ -23,6 +26,7 @@ const SAFE_EXAMPLES = [
     text: "URGENT: Your bank account has been suspended due to unusual sign-in detected. Verify your identity immediately at https://secure-bank-check.xyz/verify",
     url: "",
     email: "",
+    audio: "",
   },
   {
     label: "Example: Phishing Email (.eml)",
@@ -31,6 +35,16 @@ const SAFE_EXAMPLES = [
     url: "",
     email:
       'From: "PayPal Support" <alert@evil-mailer.xyz>\nReply-To: support@collect-creds.top\nSubject: Urgent: Account Restricted\nAuthentication-Results: spf=fail dkim=fail\nContent-Type: text/html\n\n<html><body><p>Confirm your account at <a href="https://paypa1-check.xyz/login">https://www.paypal.com/signin</a></p></body></html>',
+    audio: "",
+  },
+  {
+    label: "Example: Scam Phone Call",
+    tab: "audio" as ActiveTab,
+    text: "",
+    url: "",
+    email: "",
+    audio:
+      "Do not hang up, stay on the line. Withdraw cash and deposit the cash into a Bitcoin ATM to settle the warrant. If the bank asks, tell the bank teller it is for home renovation.",
   },
   {
     label: "Example: Lookalike Link",
@@ -38,6 +52,7 @@ const SAFE_EXAMPLES = [
     text: "",
     url: "https://paypa1-security-verify.xyz/signin",
     email: "",
+    audio: "",
   },
   {
     label: "Example: Legitimate 2FA Notice",
@@ -45,6 +60,7 @@ const SAFE_EXAMPLES = [
     text: "Your one-time security code is 482910. Never share this code with anyone, including bank employees.",
     url: "",
     email: "",
+    audio: "",
   },
 ];
 
@@ -53,6 +69,7 @@ export function App() {
   const [textInput, setTextInput] = useState("");
   const [urlInput, setUrlInput] = useState("");
   const [emailInput, setEmailInput] = useState("");
+  const [audioInput, setAudioInput] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saveToHistory, setSaveToHistory] = useState(false);
   const [largeText, setLargeText] = useState(false);
@@ -63,6 +80,7 @@ export function App() {
 
   const [historyItems, setHistoryItems] = useState<HistorySummaryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [systemInfo, setSystemInfo] = useState<SystemInfoSnapshot | null>(null);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -81,6 +99,14 @@ export function App() {
       void loadHistory();
     }
   }, [activeTab, loadHistory]);
+
+  useEffect(() => {
+    void fetchSystemInfo()
+      .then(setSystemInfo)
+      .catch(() => {
+        // Optional status banner stays hidden if API is offline on initial render
+      });
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -103,6 +129,11 @@ export function App() {
           throw new Error("Please paste raw email source or headers/body (.eml) to check.");
         }
         res = await analyzeEmail(emailInput, saveToHistory);
+      } else if (activeTab === "audio") {
+        if (!audioInput.trim()) {
+          throw new Error("Please paste a phone call or voicemail transcript to check.");
+        }
+        res = await analyzeAudioTranscript(audioInput, saveToHistory);
       } else if (activeTab === "image") {
         if (!imageFile) {
           throw new Error("Please choose a PNG, JPEG, or WEBP screenshot or QR code image.");
@@ -140,7 +171,8 @@ export function App() {
         item.input_type === "url" ||
         item.input_type === "combined" ||
         item.input_type === "email" ||
-        item.input_type === "image"
+        item.input_type === "image" ||
+        item.input_type === "audio"
       ) {
         setActiveTab(item.input_type);
       } else {
@@ -188,7 +220,7 @@ export function App() {
           <div>
             <h1>OpenScamDefense</h1>
             <p className="tagline">
-              Check suspicious messages, links, emails, and QR screenshots privately on your own device.
+              Check suspicious messages, links, emails, calls, and QR screenshots privately on your own device.
             </p>
           </div>
           <button
@@ -216,6 +248,7 @@ export function App() {
               ["url", "Check a Link (URL)"],
               ["email", "Check an Email"],
               ["image", "Scan Screenshot / QR"],
+              ["audio", "Call / Voicemail"],
               ["combined", "Message + Link"],
               ["history", "Saved History"],
             ] as const
@@ -251,6 +284,7 @@ export function App() {
                       setTextInput(ex.text);
                       setUrlInput(ex.url);
                       setEmailInput(ex.email);
+                      setAudioInput(ex.audio);
                       setResult(null);
                       setErrorMsg(null);
                     }}
@@ -309,6 +343,21 @@ export function App() {
                 </div>
               )}
 
+              {activeTab === "audio" && (
+                <div className="field">
+                  <label htmlFor="audio-input">
+                    Paste what a caller or voicemail said (e.g. phone scam, Bitcoin ATM, bail demand):
+                  </label>
+                  <textarea
+                    id="audio-input"
+                    rows={6}
+                    value={audioInput}
+                    onChange={(e) => setAudioInput(e.target.value)}
+                    placeholder="Example: Stay on the line and deposit cash into a Bitcoin ATM..."
+                  />
+                </div>
+              )}
+
               {activeTab === "image" && (
                 <div className="field">
                   <label htmlFor="image-input">
@@ -351,6 +400,7 @@ export function App() {
                       setTextInput("");
                       setUrlInput("");
                       setEmailInput("");
+                      setAudioInput("");
                       setImageFile(null);
                       setResult(null);
                       setErrorMsg(null);
@@ -380,6 +430,25 @@ export function App() {
         )}
 
         {result && <RiskResultCard result={result} />}
+
+        {systemInfo && (
+          <details className="panel">
+            <summary>
+              <strong>Local Engine &amp; Models Status</strong> ({systemInfo.detectors.length} detectors
+              &middot; {systemInfo.models.length} registered models)
+            </summary>
+            <p className="muted">
+              Active Detectors:{" "}
+              {systemInfo.detectors.map((d) => `${d.name} v${d.version}`).join(", ")}
+            </p>
+            <p className="muted">
+              Model Providers:{" "}
+              {systemInfo.providers
+                .map((p) => `${p.name} (${p.available ? "ready" : "unavailable"})`)
+                .join(", ")}
+            </p>
+          </details>
+        )}
       </main>
 
       <footer className="site-footer">

@@ -113,3 +113,34 @@ export async function clearAllHistory(): Promise<void> {
   });
   await handleResponse<{ cleared: boolean }>(resp);
 }
+
+export async function analyzeAudioTranscript(
+  transcript: string,
+  saveToHistory: boolean
+): Promise<AnalysisResult> {
+  const resp = await fetch(`${API_BASE}/api/v1/analyze/audio-transcript`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ transcript, save_to_history: saveToHistory }),
+  });
+  return handleResponse<AnalysisResult>(resp);
+}
+
+export interface SystemInfoSnapshot {
+  detectors: Array<{ name: string; version: string; supported_inputs: string[] }>;
+  providers: Array<{ name: string; available: boolean; enabled: boolean; active_model?: string | null; details: string }>;
+  models: Array<{ model_id: string; name: string; version: string; license: string; languages: string[] }>;
+}
+
+export async function fetchSystemInfo(): Promise<SystemInfoSnapshot> {
+  const [detResp, provResp, modResp] = await Promise.all([
+    fetch(`${API_BASE}/api/v1/detectors`),
+    fetch(`${API_BASE}/api/v1/providers`),
+    fetch(`${API_BASE}/api/v1/models`),
+  ]);
+  return {
+    detectors: await handleResponse(detResp),
+    providers: await handleResponse(provResp),
+    models: await handleResponse(modResp),
+  };
+}

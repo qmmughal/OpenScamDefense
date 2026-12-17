@@ -116,8 +116,17 @@ def run_e2e() -> None:
                 page.wait_for_timeout(300)
                 assert page.locator(".history-item").count() == 0
 
+                # 5. Call / Voicemail tab check + Local Engine status panel
+                page.get_by_role("tab", name="Call / Voicemail").click()
+                page.get_by_role("button", name="Example: Scam Phone Call").click()
+                page.get_by_role("button", name="Check Risk Now").click()
+                page.locator(".result-card").wait_for(state="visible", timeout=5000)
+                audio_badge = page.locator(".result-card .risk-badge").first.inner_text()
+                assert "CRITICAL" in audio_badge or "HIGH" in audio_badge
+                assert "Local Engine" in page.inner_text("body")
+
                 browser.close()
-                print("Playwright real Chrome E2E verification PASSED (4/4 user flows).")
+                print("Playwright real Chrome E2E verification PASSED (5/5 user flows).")
         finally:
             api_server.should_exit = True
             httpd.shutdown()
