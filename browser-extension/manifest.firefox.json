@@ -1,8 +1,14 @@
 {
   "manifest_version": 3,
   "name": "OpenScamDefense",
-  "version": "0.3.0",
+  "short_name": "ScamDefense",
+  "version": "0.4.0",
   "description": "Privacy-preserving, on-demand phishing and scam risk checker. Zero browsing history collection.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "browser_specific_settings": {
     "gecko": {
       "id": "openscamdefense@openscamdefense.org",
@@ -20,6 +26,11 @@
   },
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "Check with OpenScamDefense"
+    "default_title": "Check with OpenScamDefense",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   }
 }

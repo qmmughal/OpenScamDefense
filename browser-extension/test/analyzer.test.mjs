@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { analyzeTextLocal, analyzeUrlLocal } from "../src/local_analyzer.js";
 
 const EXT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 test("analyzeUrlLocal detects impersonation and dangerous schemes", () => {
   const fakePaypal = analyzeUrlLocal("https://paypa1-verify.xyz/signin");
@@ -29,14 +30,24 @@ test("analyzeTextLocal detects gift cards and prompt injection", () => {
   assert.equal(normal.riskCategory, "low");
 });
 
-test("manifests enforce minimal permissions and zero history collection", () => {
+test("manifests enforce minimal permissions, zero history collection, and valid PNG icons", () => {
   for (const manifestName of ["manifest.json", "manifest.firefox.json"]) {
     const manifestPath = path.join(EXT_ROOT, manifestName);
     const data = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    assert.equal(data.short_name, "ScamDefense");
     assert.deepEqual(data.permissions, ["activeTab", "contextMenus", "storage"]);
     assert.equal(data.host_permissions, undefined);
     assert.ok(fs.existsSync(path.join(EXT_ROOT, data.action.default_popup)));
     const bgPath = data.background.service_worker || data.background.scripts[0];
     assert.ok(fs.existsSync(path.join(EXT_ROOT, bgPath)));
+
+    for (const size of ["16", "48", "128"]) {
+      const iconRel = data.icons?.[size];
+      assert.ok(iconRel, `Missing ${size}px icon in ${manifestName}`);
+      const iconFull = path.join(EXT_ROOT, iconRel);
+      assert.ok(fs.existsSync(iconFull), `Icon file not found: ${iconRel}`);
+      const header = fs.readFileSync(iconFull).subarray(0, 8);
+      assert.ok(header.equals(PNG_SIG), `Invalid PNG header for ${iconRel}`);
+    }
   }
 });
