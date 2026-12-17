@@ -1,0 +1,31 @@
+{
+  "country_code": "TR",
+  "country_name": "Türkiye",
+  "languages": ["tr"],
+  "official_domains": ["turkiye.gov.tr", "ptt.gov.tr", "hgs.gov.tr", "usom.gov.tr"],
+  "payment_systems": ["FAST", "IBAN", "Papara", "Troy"],
+  "local_brands": ["e-Devlet", "PTT", "HGS", "MERNIS"],
+  "reporting_resources": [
+    {"name": "USOM (TR-CERT) Phishing Report", "contact": "https://www.usom.gov.tr/ihbar", "url": "https://www.usom.gov.tr/ihbar"}
+  ],
+  "localized_warnings": {
+    "tr": "e-Devlet işlemleri yalnızca turkiye.gov.tr üzerinden yapılır; SMS linklerinden HGS veya kargo ücreti ödemeyin."
+  },
+  "scam_rules": [
+    {
+      "id": "tr_edevlet_hgs_ptt_scam",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.68,
+      "title": "Türkiye e-Devlet / HGS / PTT kargo ücreti dolandırıcılığı",
+      "explanation": "Sahte HGS geçiş cezası, PTT kargo ücreti veya e-Devlet aidat iadesi bağlantıları.",
+      "recommended_action": "Bağlantıya tıklamadan turkiye.gov.tr adresini kendiniz açın.",
+      "patterns": [
+        "\\b(?:hgs\\s+(?:borcu|ceza)\\s+(?:öde|link)|e-?devlet\\s+iade\\s+onay|ptt\\s+kargo\\s+g[üu]mr[üu]k\\s+[üu]creti)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "Resmi belgelerinizi yalnızca turkiye.gov.tr adresinden görüntüleyin."
+  ]
+}

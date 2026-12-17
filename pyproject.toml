@@ -92,6 +92,7 @@ packages = [
     "openscamdefense.protocol",
     "openscamdefense.benchmarks",
     "openscamdefense.rules",
+    "openscamdefense.intelligence",
 ]
 
 [tool.setuptools.package-dir]
@@ -110,10 +111,11 @@ packages = [
 "openscamdefense.protocol" = "protocol"
 "openscamdefense.benchmarks" = "benchmarks"
 "openscamdefense.rules" = "rules"
+"openscamdefense.intelligence" = "intelligence"
 
 [tool.setuptools.package-data]
 "openscamdefense.benchmarks" = ["datasets/*.jsonl", "datasets/*.md"]
-"openscamdefense.rules" = ["schema/*.json", "common/*.json", "languages/*.json", "brands/*.json", "payments/*.json", "specialized/*.json"]
+"openscamdefense.rules" = ["schema/*.json", "common/*.json", "languages/*.json", "brands/*.json", "payments/*.json", "specialized/*.json", "countries/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

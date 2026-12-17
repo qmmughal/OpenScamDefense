@@ -14,11 +14,14 @@ from rich.panel import Panel
 from rich.table import Table
 
 from openscamdefense import __version__
+from openscamdefense.benchmarks.leaderboard import run_leaderboard
 from openscamdefense.benchmarks.runner import OpenScamBenchRunner, format_benchmark_markdown
+from openscamdefense.core.country_packs import CountryPackRegistry
 from openscamdefense.core.models import AnalysisRequest, AnalysisResult, RiskCategory
 from openscamdefense.core.pipeline import DetectionPipeline
 from openscamdefense.core.storage import SQLiteAnalysisStore
 from openscamdefense.detectors.conversation import SQLiteConversationStore
+from openscamdefense.intelligence.store import LocalIntelDB
 from openscamdefense.providers.hf_provider import HFTransformersProvider
 from openscamdefense.providers.local_statistical import LocalStatisticalProvider
 from openscamdefense.providers.ollama_provider import OllamaProvider
@@ -390,6 +393,88 @@ def info_cmd() -> None:
 def serve_cmd(host: str, port: int) -> None:
     """Start the local FastAPI REST backend."""
     uvicorn.run("openscamdefense.api.app:app", host=host, port=port, reload=False)
+
+
+@main.command("countries")
+@click.option("--code", default=None, help="Inspect details for one country pack code (e.g., PK).")
+@click.option("--json", "as_json", is_flag=True, help="Output JSON.")
+def countries_cmd(code: Optional[str], as_json: bool) -> None:
+    """List localized country packs or inspect one regional pack."""
+    registry = CountryPackRegistry.load()
+    if code:
+        detail = registry.to_detail_dict(code)
+        if detail is None:
+            raise click.ClickException(f"Country pack '{code}' not found.")
+        if as_json:
+            click.echo(json.dumps(detail, indent=2, ensure_ascii=False))
+            return
+        console.print(f"[bold]{detail['country_name']} ({detail['country_code']})[/bold]")
+        console.print(f"Languages: {', '.join(detail['languages'])}")
+        console.print(f"Payment Systems: {', '.join(detail['payment_systems'])}")
+        console.print(f"Official Domains: {', '.join(detail['official_domains'])}")
+        return
+
+    summaries = registry.to_summary_list()
+    if as_json:
+        click.echo(json.dumps(summaries, indent=2, ensure_ascii=False))
+        return
+    table = Table(title="OpenScamDefense Regional Country Packs")
+    table.add_column("Code")
+    table.add_column("Country")
+    table.add_column("Languages")
+    table.add_column("Rules", justify="right")
+    table.add_column("Official Domains", justify="right")
+    for item in summaries:
+        table.add_row(
+            item["country_code"],
+            item["country_name"],
+            ", ".join(item["languages"]),
+            str(item["rule_count"]),
+            str(item["official_domain_count"]),
+        )
+    console.print(table)
+
+
+@main.command("leaderboard")
+@click.option("--output", type=click.Path(dir_okay=False, path_type=Path), default=Path("benchmarks/results/LEADERBOARD.md"))
+@click.option("--json", "as_json", is_flag=True, help="Output JSON reports.")
+def leaderboard_cmd(output: Path, as_json: bool) -> None:
+    """Run OpenScamBench v1-v4 and generate the reproducible leaderboard."""
+    root = Path(__file__).resolve().parent.parent
+    out_path = root / output if not output.is_absolute() else output
+    reports = run_leaderboard(root=root, output_path=out_path)
+    if as_json:
+        click.echo(json.dumps(reports, indent=2))
+        return
+    console.print(f"Generated OpenScamBench leaderboard at {out_path} ({len(reports)} suite(s)).")
+
+
+@main.command("intel-match")
+@click.argument("value")
+@click.option("--db", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Optional LocalIntelDB SQLite path.")
+@click.option("--json", "as_json", is_flag=True, help="Output JSON.")
+def intel_match_cmd(value: str, db: Optional[Path], as_json: bool) -> None:
+    """Check a URL, domain, or text against the local offline OpenScamIntel database."""
+    intel_db = LocalIntelDB(db_path=db)
+    matches = intel_db.match_offline(text=value, urls=[value] if "." in value else ())
+    serialized = [
+        {
+            "indicator_id": m.indicator_id,
+            "type": m.indicator_type.value,
+            "value": m.normalized_value,
+            "pattern_value": m.pattern_value,
+            "confidence": m.confidence,
+            "source_reliability": m.source_reliability,
+            "campaign_id": m.campaign_id,
+        }
+        for m in matches
+    ]
+    if as_json:
+        click.echo(json.dumps(serialized, indent=2))
+        return
+    console.print(f"Found {len(serialized)} local active threat-intel match(es).")
+    for item in serialized:
+        console.print(f"  - [{item['type']}] {item['value']} (confidence={item['confidence']})")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,31 @@
+{
+  "country_code": "NG",
+  "country_name": "Nigeria & West Africa",
+  "languages": ["en"],
+  "official_domains": ["cbn.gov.ng", "nimc.gov.ng", "efcc.gov.ng", "cert.gov.ng"],
+  "payment_systems": ["NIBSS", "OPay", "PalmPay", "Kuda", "M-Pesa"],
+  "local_brands": ["CBN", "BVN", "NIN", "OPay", "EFCC"],
+  "reporting_resources": [
+    {"name": "ngCERT / EFCC Eagle Eye", "contact": "https://cert.gov.ng/", "url": "https://cert.gov.ng/"}
+  ],
+  "localized_warnings": {
+    "en": "The Central Bank (CBN) will never ask for your BVN, ATM card PIN, or OTP over phone or SMS."
+  },
+  "scam_rules": [
+    {
+      "id": "ng_bvn_nin_cbn_scam",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.68,
+      "title": "BVN / NIN linkage or Central Bank grant advance-fee lure",
+      "explanation": "Requests for BVN, ATM PIN, OTP, or activation fees to claim CBN grants or prevent account suspension.",
+      "recommended_action": "Never enter your BVN, NIN, or card PIN into third-party links.",
+      "patterns": [
+        "\\b(?:bvn\\s+(?:suspended|blocked|update)|cbn\\s+(?:grant|empowerment|bvn).{0,35}(?:activation|clearance)\\s+fee|send\\s+your\\s+opay\\s+otp)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "Official cybersecurity advisories for Nigeria are published at cert.gov.ng."
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "country_code": "PK",
+  "country_name": "Pakistan",
+  "languages": ["ur", "ur-Latn", "en", "pa"],
+  "official_domains": ["gov.pk", "nadra.gov.pk", "fbr.gov.pk", "bisp.gov.pk", "pta.gov.pk", "sbp.org.pk", "easypaisa.com.pk", "jazzcash.com.pk"],
+  "payment_systems": ["Easypaisa", "JazzCash", "Raast", "SadaPay", "NayaPay", "IBFT"],
+  "local_brands": ["NADRA", "BISP", "Benazir Income Support", "FBR", "PTA", "Jeeto Pakistan", "Easypaisa", "JazzCash"],
+  "reporting_resources": [
+    {"name": "NCCIA / FIA Cyber Crime Helpline", "contact": "1991", "url": "https://complaint.fia.gov.pk/"}
+  ],
+  "localized_warnings": {
+    "en": "Never share Easypaisa/JazzCash MPIN or OTP codes. Verify BISP or PTA alerts only on official .gov.pk portals.",
+    "ur": "ایزی پیسہ/جاز کیش پن یا OTP کبھی شیئر نہ کریں۔ صرف سرکاری .gov.pk پورٹل سے تصدیق کریں۔",
+    "ur-Latn": "Apna Easypaisa ya JazzCash MPIN aur OTP kisi ko na batayein; sirf official .gov.pk par check karein."
+  },
+  "scam_rules": [
+    {
+      "id": "pk_bisp_easypaisa_imdad_scam",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.68,
+      "title": "Pakistan BISP / Jeeto / Easypaisa-JazzCash PIN scam",
+      "explanation": "Claims of Benazir Income Support (BISP) cash grants, Jeeto prizes, or PTA SIM blocking requesting wallet PIN/OTP or processing fees.",
+      "recommended_action": "Official BISP messages only arrive from 8171 and never ask for processing fees or wallet MPINs.",
+      "patterns": [
+        "\\b(?:bisp|benazir\\s+income|8171|ehsaas\\s+program|jeeto\\s+pakistan)\\b.{0,65}\\b(?:registration\\s+fee|processing\\s+fee|easypaisa|jazzcash|otp|pin|batao|bhejein)\\b",
+        "\\b(?:easypaisa|jazzcash|raast)\\s+(?:account\\s+)?(?:block|band|verify)\\b.{0,45}\\b(?:mpin|otp|code|karwayein)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "Your Raast salary transfer of PKR 25,000 has been credited. For official info visit sbp.org.pk."
+  ]
+}

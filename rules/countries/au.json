@@ -1,0 +1,31 @@
+{
+  "country_code": "AU",
+  "country_name": "Australia",
+  "languages": ["en"],
+  "official_domains": ["gov.au", "my.gov.au", "ato.gov.au", "auspost.com.au", "scamwatch.gov.au"],
+  "payment_systems": ["PayID", "Osko", "BPAY"],
+  "local_brands": ["myGov", "ATO", "AusPost", "Linkt", "Centrelink", "PayID"],
+  "reporting_resources": [
+    {"name": "Scamwatch (ACCC)", "contact": "https://www.scamwatch.gov.au/", "url": "https://www.scamwatch.gov.au/"}
+  ],
+  "localized_warnings": {
+    "en": "Never pay a marketplace 'PayID business upgrade fee'—PayID upgrades do not exist."
+  },
+  "scam_rules": [
+    {
+      "id": "au_mygov_linkt_payid_scam",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.68,
+      "title": "Australia myGov / Linkt / PayID marketplace upgrade scam",
+      "explanation": "Fake Linkt toll balances, myGov tax notices, or PayID buyer 'business account upgrade' fee traps.",
+      "recommended_action": "Use my.gov.au directly and ignore any request for a PayID 'business upgrade fee'.",
+      "patterns": [
+        "\\b(?:mygov\\s+(?:message|tax\\s+refund)\\s+link|linkt\\s+(?:unpaid|overdue)\\s+toll|payid\\s+business\\s+(?:upgrade|limit)\\s+fee|upgrade\\s+payid\\s+to\\s+business.{0,25}\\bfee\\b)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "You have a new message inside your official my.gov.au inbox."
+  ]
+}

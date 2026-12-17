@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hmac
 import json
 import os
@@ -10,6 +11,9 @@ import time
 from collections import OrderedDict, deque
 from pathlib import Path
 from typing import Deque, Dict, List, Literal, Optional, Sequence
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -33,6 +37,7 @@ from openscamdefense.core.community import (
     CommunityReportSubmission,
     ModerationError,
 )
+from openscamdefense.core.country_packs import CountryPackRegistry
 from openscamdefense.core.models import (
     AnalysisRequest,
     AnalysisResult,
@@ -53,6 +58,16 @@ from openscamdefense.detectors.document import (
 )
 from openscamdefense.detectors.qr_and_image import MAX_IMAGE_BYTES, ImageValidationError
 from openscamdefense.detectors.voice import VoiceAnalysisResult
+from openscamdefense.intelligence import (
+    BundleVerificationError,
+    LocalIntelDB,
+    RollbackProtectionError,
+    SignedIntelBundle,
+    TrustedKeyring,
+    cluster_campaigns,
+    export_signed_bundle,
+    import_signed_bundle,
+)
 from openscamdefense.providers.audio import MAX_VOICE_BYTES, VoiceValidationError
 from openscamdefense.providers.stt import ConsentRequiredError, discover_local_stt_backends
 from openscamdefense.providers.hf_provider import HFTransformersProvider
@@ -122,6 +137,24 @@ class ReviewPayload(BaseModel):
 
 class RevokePayload(BaseModel):
     reason: str = Field(..., min_length=5, max_length=300)
+
+
+class IntelBundleExportPayload(BaseModel):
+    private_key_pem: str = Field(..., min_length=32)
+    key_id: str = Field(default="osd-intel-ed25519-v1", min_length=2, max_length=80)
+    bundle_sequence: int = Field(..., ge=1)
+    since_seq: int = Field(default=0, ge=0)
+    node_id: str = Field(default="openscamintel-local", min_length=2, max_length=80)
+
+
+class IntelAppealSubmitPayload(BaseModel):
+    indicator_id: str = Field(..., min_length=3, max_length=80)
+    reason: str = Field(..., min_length=5, max_length=500)
+
+
+class IntelAppealResolvePayload(BaseModel):
+    decision: Literal["upheld_revoke", "rejected"]
+    resolution_notes: str = Field(default="", max_length=300)
 
 
 def _format_markdown_report(result: AnalysisResult) -> str:
@@ -207,6 +240,7 @@ def create_app(
     storage_encryption_key: Optional[str] = None,
     retention_days: Optional[int] = None,
     audit_logger: Optional[SecurityAuditLogger] = None,
+    intel_db_path: Optional[Path] = None,
 ) -> FastAPI:
     """Create and configure the OpenScamDefense FastAPI application."""
     store = SQLiteAnalysisStore(db_path=db_path, encryption_key=storage_encryption_key)
@@ -229,7 +263,15 @@ def create_app(
         db_path=conversation_db_path,
         encryption_key=storage_encryption_key,
     )
-    pipeline = DetectionPipeline(store=store)
+    resolved_intel_db_path = (
+        intel_db_path
+        if intel_db_path is not None
+        else (Path(db_path).parent / "intel.db" if db_path is not None else None)
+    )
+    intel_db = LocalIntelDB(db_path=resolved_intel_db_path)
+    intel_keyring = TrustedKeyring()
+    country_registry = CountryPackRegistry.load()
+    pipeline = DetectionPipeline(store=store, intel_db=intel_db)
     registry = ModelRegistry()
     active_auth = auth_config if auth_config is not None else AuthConfig.from_env()
     audit = audit_logger if audit_logger is not None else SecurityAuditLogger()
@@ -256,6 +298,9 @@ def create_app(
     )
     app.state.audit_logger = audit
     app.state.store = store
+    app.state.intel_db = intel_db
+    app.state.intel_keyring = intel_keyring
+    app.state.country_registry = country_registry
 
     cors_env = os.environ.get("OSD_CORS_ORIGINS", "")
     allowed_origins = (
@@ -891,6 +936,171 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     app.include_router(create_taxii_router(community_store.export_verified_indicators))
+
+    @app.get("/api/v1/intel/lookup", tags=["intelligence"])
+    def lookup_intel(
+        request: Request,
+        value: str = Query(..., min_length=2, max_length=2048),
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        matches = intel_db.match_offline(text=value, urls=[value] if "." in value else ())
+        return {
+            "count": len(matches),
+            "matches": [
+                {
+                    "indicator_id": m.indicator_id,
+                    "indicator_type": m.indicator_type.value,
+                    "value": m.normalized_value,
+                    "pattern_value": m.pattern_value,
+                    "confidence": m.confidence,
+                    "source_reliability": m.source_reliability,
+                    "campaign_id": m.campaign_id,
+                    "revoked": m.revoked,
+                }
+                for m in matches
+            ],
+        }
+
+    @app.post("/api/v1/intel/bundles/export", tags=["intelligence"])
+    def export_intel_bundle_route(
+        payload: IntelBundleExportPayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.MODERATOR])
+        raw_key_str = payload.private_key_pem.strip()
+        try:
+            if raw_key_str.startswith("-----BEGIN"):
+                loaded = load_pem_private_key(raw_key_str.encode("utf-8"), password=None)
+                if not isinstance(loaded, Ed25519PrivateKey):
+                    raise ValueError("Expected Ed25519 private key.")
+                key_bytes = loaded.private_bytes_raw()
+            else:
+                key_bytes = base64.b64decode(raw_key_str.encode("ascii"), validate=True)
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid Ed25519 private key: {exc}") from exc
+        bundle = export_signed_bundle(
+            db=intel_db,
+            node_id=payload.node_id,
+            bundle_sequence=payload.bundle_sequence,
+            private_key_bytes=key_bytes,
+            key_id=payload.key_id,
+            since_seq=payload.since_seq,
+        )
+        client_ip = request.client.host if request.client else "unknown"
+        audit.record(
+            "intel_bundle_exported",
+            "ok",
+            actor_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            client_ip=client_ip,
+            details={"bundle_sequence": payload.bundle_sequence, "count": len(bundle.indicators)},
+        )
+        return json.loads(bundle.model_dump_json())
+
+    @app.post("/api/v1/intel/bundles/import", tags=["intelligence"])
+    def import_intel_bundle_route(
+        bundle_dict: Dict[str, object],
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.MODERATOR])
+        try:
+            bundle = SignedIntelBundle.model_validate(bundle_dict)
+            imported_count = import_signed_bundle(
+                db=intel_db,
+                bundle=bundle,
+                keyring=intel_keyring,
+            )
+        except (BundleVerificationError, RollbackProtectionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        client_ip = request.client.host if request.client else "unknown"
+        audit.record(
+            "intel_bundle_imported",
+            "ok",
+            actor_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            client_ip=client_ip,
+            details={"imported": imported_count, "sequence": bundle.bundle_sequence},
+        )
+        return {
+            "imported": imported_count,
+            "sequence": bundle.bundle_sequence,
+            "node_id": bundle.node_id,
+        }
+
+    @app.get("/api/v1/intel/campaigns", tags=["intelligence"])
+    def list_intel_campaigns(
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        campaigns = cluster_campaigns(intel_db.list_indicators())
+        return {"count": len(campaigns), "campaigns": [c.model_dump() for c in campaigns]}
+
+    @app.post("/api/v1/intel/appeals", tags=["intelligence"])
+    def submit_intel_appeal(
+        payload: IntelAppealSubmitPayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        try:
+            rec = intel_db.submit_appeal(
+                indicator_id=payload.indicator_id,
+                appellant_id=principal.subject,
+                reason=payload.reason,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "appeal_id": rec.appeal_id,
+            "indicator_id": rec.indicator_id,
+            "status": rec.status,
+            "created_at": rec.created_at.isoformat(),
+        }
+
+    @app.post("/api/v1/intel/appeals/{appeal_id}/resolve", tags=["intelligence"])
+    def resolve_intel_appeal(
+        appeal_id: str,
+        payload: IntelAppealResolvePayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.MODERATOR])
+        try:
+            rec = intel_db.resolve_appeal(
+                appeal_id=appeal_id,
+                reviewer_id=principal.subject,
+                uphold=(payload.decision == "upheld_revoke"),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "appeal_id": rec.appeal_id,
+            "indicator_id": rec.indicator_id,
+            "status": rec.status,
+            "resolved_by": rec.resolved_by,
+        }
+
+    @app.get("/api/v1/countries", tags=["countries"])
+    def list_countries() -> Dict[str, object]:
+        items = country_registry.to_summary_list()
+        return {"count": len(items), "countries": items}
+
+    @app.get("/api/v1/countries/{country_code}", tags=["countries"])
+    def get_country_pack(country_code: str) -> Dict[str, object]:
+        detail = country_registry.to_detail_dict(country_code)
+        if detail is None:
+            raise HTTPException(status_code=404, detail="Country pack not found.")
+        return detail
 
     return app
 

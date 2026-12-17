@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenScamDefense Country Pack Schema",
+  "type": "object",
+  "required": [
+    "country_code",
+    "country_name",
+    "languages",
+    "official_domains",
+    "payment_systems",
+    "local_brands",
+    "reporting_resources",
+    "localized_warnings",
+    "scam_rules",
+    "benign_test_cases"
+  ]
+}

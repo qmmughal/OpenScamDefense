@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from typing import Any, Dict, List, Optional, Sequence
 
+from openscamdefense.core.country_packs import CountryPackDetector
 from openscamdefense.core.i18n import detect_language_hint, get_localized_caution
 from openscamdefense.core.models import (
     AnalysisRequest,
@@ -42,6 +43,8 @@ from openscamdefense.detectors.text_scam import TextScamDetector
 from openscamdefense.detectors.url_analyzer import OfflineURLDetector
 from openscamdefense.detectors.visual import VisualPhishingDetector
 from openscamdefense.detectors.voice import VoiceAnalysisResult, VoiceShieldAnalyzer
+from openscamdefense.intelligence.federation import LocalIntelDetector
+from openscamdefense.intelligence.store import LocalIntelDB
 from openscamdefense.providers.base import BaseModelProvider, ProviderKind
 from openscamdefense.providers.rule_only import RuleOnlyProvider
 from openscamdefense.providers.stt import TimestampedSTTBackend
@@ -56,8 +59,10 @@ class DetectionPipeline:
         provider: Optional[BaseModelProvider] = None,
         store: Optional[SQLiteAnalysisStore] = None,
         policy: Optional[SecurityPolicy] = None,
+        intel_db: Optional[LocalIntelDB] = None,
+        country_codes: Optional[Sequence[str]] = None,
     ) -> None:
-        self.detectors: List[BaseDetector] = (
+        base_detectors: List[BaseDetector] = (
             list(detectors)
             if detectors is not None
             else [
@@ -67,8 +72,13 @@ class DetectionPipeline:
                 QRAndImageDetector(),
                 VisualPhishingDetector(),
                 AudioScamDetector(),
+                CountryPackDetector(country_codes=country_codes),
             ]
         )
+        if detectors is None and intel_db is not None:
+            base_detectors.append(LocalIntelDetector(intel_db=intel_db))
+        self.detectors: List[BaseDetector] = base_detectors
+        self.intel_db = intel_db
         self.provider: BaseModelProvider = provider or RuleOnlyProvider()
         self.store = store
         self.policy: SecurityPolicy = policy or SecurityPolicy()

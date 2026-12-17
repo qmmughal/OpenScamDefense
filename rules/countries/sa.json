@@ -1,0 +1,32 @@
+{
+  "country_code": "SA",
+  "country_name": "Saudi Arabia",
+  "languages": ["ar", "en"],
+  "official_domains": ["my.gov.sa", "absher.sa", "sama.gov.sa", "nca.gov.sa", "splonline.com.sa"],
+  "payment_systems": ["Mada", "STC Pay", "SADAD", "Sarie"],
+  "local_brands": ["Absher", "STC Pay", "SPL", "SAMA", "Mada"],
+  "reporting_resources": [
+    {"name": "Absher / Kulluna Amn / 1909", "contact": "1909 / 330330", "url": "https://www.absher.sa/"}
+  ],
+  "localized_warnings": {
+    "ar": "لا تشارك رمز نفاذ أو أبشر أو STC Pay مع أي متصل يدعي أنه من البنك أو البريد."
+  },
+  "scam_rules": [
+    {
+      "id": "sa_absher_nafaz_stcpay_scam",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.68,
+      "title": "Saudi Absher / Nafath / STC Pay / SPL phishing lure",
+      "explanation": "Requests for Nafath approval, Absher OTP, or SADAD/SPL fee links outside official .sa domains.",
+      "recommended_action": "Never approve unexpected Nafath requests or pay SPL delivery fees on non-.sa domains.",
+      "patterns": [
+        "(?:تحديث\\s+بيانات\\s+أبشر|رمز\\s+نفاذ|رسوم\\s+البريد\\s+السعودي|ايقاف\\s+بطاقة\\s+مدى)",
+        "\\b(?:absher\\s+account\\s+suspended|nafath\\s+verification\\s+link|stc\\s+pay\\s+pin)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "Official e-government services are listed at my.gov.sa and absher.sa."
+  ]
+}

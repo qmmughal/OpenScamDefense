@@ -1,0 +1,31 @@
+{
+  "country_code": "ID",
+  "country_name": "Indonesia",
+  "languages": ["id"],
+  "official_domains": ["go.id", "ojk.go.id", "kominfo.go.id", "cekrekening.id", "bri.co.id", "bca.co.id"],
+  "payment_systems": ["QRIS", "DANA", "OVO", "GoPay", "BI-FAST"],
+  "local_brands": ["BRI", "BCA", "Mandiri", "DANA", "JNE", "OJK"],
+  "reporting_resources": [
+    {"name": "CekRekening / AduanKonten", "contact": "https://cekrekening.id/", "url": "https://cekrekening.id/"}
+  ],
+  "localized_warnings": {
+    "id": "Jangan pernah mengunduh file .APK dari WhatsApp kurir paket atau mengklik link perubahan tarif bank."
+  },
+  "scam_rules": [
+    {
+      "id": "id_kurir_apk_tarif_bank_scam",
+      "category": "phishing",
+      "severity": "critical",
+      "weight": 0.76,
+      "title": "Indonesia courier .APK / bank tariff-change WhatsApp scam",
+      "explanation": "Fake courier '.APK' photos/undangan files or fake BRI/BCA transfer-tariff change links sent over WhatsApp.",
+      "recommended_action": "NEVER install .APK files sent over WhatsApp and verify bank fee notices only via official bank apps.",
+      "patterns": [
+        "\\b(?:lihat\\s+foto\\s+paket\\.apk|undangan\\s+pernikahan\\.apk|perubahan\\s+tarif\\s+transfer\\s+bank|kartu\\s+kredit\\s+diblokir)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "Verifikasi informasi perbankan resmi Indonesia melalui ojk.go.id."
+  ]
+}

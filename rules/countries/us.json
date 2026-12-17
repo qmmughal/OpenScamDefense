@@ -1,0 +1,32 @@
+{
+  "country_code": "US",
+  "country_name": "United States",
+  "languages": ["en", "es"],
+  "official_domains": ["irs.gov", "ssa.gov", "usps.com", "ftc.gov", "ic3.gov", "medicare.gov"],
+  "payment_systems": ["Zelle", "Venmo", "Cash App", "ACH", "FedNow"],
+  "local_brands": ["IRS", "Social Security Administration", "USPS", "E-ZPass", "SunPass", "FasTrak", "Chase"],
+  "reporting_resources": [
+    {"name": "FTC ReportFraud", "contact": "https://reportfraud.ftc.gov/", "url": "https://reportfraud.ftc.gov/"},
+    {"name": "FBI IC3", "contact": "https://www.ic3.gov/", "url": "https://www.ic3.gov/"}
+  ],
+  "localized_warnings": {
+    "en": "US government agencies (IRS, SSA) never demand gift cards, Zelle, or Bitcoin ATMs."
+  },
+  "scam_rules": [
+    {
+      "id": "us_medicare_zelle_toll_scam",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.66,
+      "title": "US Medicare / Zelle refund / E-ZPass unpaid toll scam",
+      "explanation": "Claims of suspended Medicare benefits, Zelle reverse-fraud transfers, or unpaid highway tolls.",
+      "recommended_action": "Verify toll accounts directly on your state turnpike portal and never Zelle funds back to yourself.",
+      "patterns": [
+        "\\b(?:medicare\\s+card\\s+suspended|zelle\\s+fraud\\s+department|send\\s+money\\s+to\\s+yourself\\s+via\\s+zelle)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "Your USPS package tracking update is available at usps.com with tracking number 9400111899."
+  ]
+}

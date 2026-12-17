@@ -354,13 +354,13 @@ export const CANONICAL_BUNDLE = {
     },
     {
       "id": "multilingual_scam_cues",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "category": "phishing",
       "severity": "high",
       "weight": 0.58,
       "correlationGroup": "credential_harvest",
-      "title": "Non-English phishing or urgent account/parcel scam phrasing",
-      "explanation": "Matched high-risk scam phrasing in Spanish, French, German, Portuguese, Arabic, Urdu, Hindi, Indonesian, Russian, Chinese, Japanese, Turkish, or Vietnamese requesting urgent verification, fees, or OTP codes.",
+      "title": "Non-English or Romanized phishing / urgent account/parcel scam phrasing",
+      "explanation": "Matched high-risk scam phrasing across 19+ supported languages (including Urdu, Roman Urdu, Hindi, Hinglish, Arabic, Bengali, Punjabi, Persian, Swahili, Chinese, Japanese, Turkish, Vietnamese, European, and Indonesian) requesting urgent verification, fees, or OTP codes.",
       "action": "Do not open links or share verification codes; contact the organization through an official channel.",
       "patterns": [
         "\\b(?:su\\s+cuenta\\s+(?:ha\\s+sido\\s+)?(?:suspendida|bloqueada)|verifique\\s+su\\s+identidad|paquete\\s+retenido|pago\\s+de\\s+aduana)\\b",
@@ -376,7 +376,11 @@ export const CANONICAL_BUNDLE = {
         "(?:您的(?:银行)?账户已被(?:冻结|停用|限制)|请立即验证身份|告知验证码|快递异常(?:需|请)点击|安全账户转账)",
         "(?:アカウントが(?:停止|凍結|制限)されました|本人確認が必要|認証コード(?:を|の)入力|不在(?:のため|荷物)|お支払い方法の更新)",
         "(?:hesab[ıi]n[ıi]z\\s+(?:ask[ıi]ya\\s+al[ıi]nd[ıi]|bloke\\s+edildi)|kimli[ğg]inizi\\s+do[ğg]rulay[ıi]n|kargo\\s+[üu]creti|do[ğg]rulama\\s+kodunu\\s+payla[şs]|kart\\s+bilgilerinizi\\s+güncelleyin)",
-        "(?:tài\\s+khoản\\s+(?:của\\s+bạn\\s+)?(?:bị\\s+khóa|tạm\\s+ngưng)|xác\\s+minh\\s+danh\\s+tính|gửi\\s+mã\\s+otp|phí\\s+giao\\s+hàng|chuyển\\s+tiền\\s+khẩn\\s+cấp)"
+        "(?:tài\\s+khoản\\s+(?:của\\s+bạn\\s+)?(?:bị\\s+khóa|tạm\\s+ngưng)|xác\\s+minh\\s+danh\\s+tính|gửi\\s+mã\\s+otp|phí\\s+giao\\s+hàng|chuyển\\s+tiền\\s+khẩn\\s+cấp)",
+        "(?:আপনার\\s+(?:ব্যাংক\\s+|বিকাশ\\s+)?অ্যাকাউন্ট\\s+(?:বন্ধ|স্থগিত)|ওটিপি\\s+(?:কোড\\s+)?দিন|কেওয়াইসি\\s+আপডেট|পুরস্কার\\s+জিতেছেন)",
+        "(?:ਤੁਹਾਡਾ\\s+(?:ਬੈਂਕ\\s+)?ਖਾਤਾ\\s+(?:ਬੰਦ|ਬਲੌਕ)|ਓਟੀਪੀ\\s+(?:ਕੋਡ\\s+)?ਦੱਸੋ|ਕੇਵਾਈਸੀ\\s+ਅੱਪਡੇਟ|ਇਨਾਮ\\s+ਨਿਕਲਿਆ)",
+        "(?:حساب\\s+(?:بانکی\\s+)?شما\\s+مسدود|کد\\s+تایید\\s+(?:را\\s+)?ارسال|بسته\\s+پستی\\s+در\\s+انتظار|به‌روزرسانی\\s+اطلاعات\\s+حساب)",
+        "\\b(?:akaunti\\s+yako\\s+imefungwa|tuma\\s+namba\\s+ya\\s+siri|thibitisha\\s+akaunti|umeshinda\\s+zawadi|ada\\s+ya\\s+mpesa)\\b"
       ],
       "negativePatterns": []
     }

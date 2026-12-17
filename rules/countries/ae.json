@@ -1,0 +1,31 @@
+{
+  "country_code": "AE",
+  "country_name": "United Arab Emirates",
+  "languages": ["ar", "en"],
+  "official_domains": ["u.ae", "uaepass.ae", "dubaipolice.gov.ae", "emiratespost.ae", "salik.ae"],
+  "payment_systems": ["Aani", "Apple Pay", "PayBy"],
+  "local_brands": ["UAE PASS", "Salik", "Emirates Post", "Dubai Police", "CBUAE"],
+  "reporting_resources": [
+    {"name": "Dubai Police eCrime / Abu Dhabi Aman", "contact": "https://ecrime.ae/", "url": "https://ecrime.ae/"}
+  ],
+  "localized_warnings": {
+    "en": "Never share UAE PASS approvals or Emirates ID OTPs over phone calls claiming to update bank KYC."
+  },
+  "scam_rules": [
+    {
+      "id": "ae_uaepass_salik_emiratespost_scam",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.68,
+      "title": "UAE PASS / Salik / Emirates Post / Central Bank impersonation",
+      "explanation": "Fake Emirates ID / UAE PASS KYC expiry or Salik toll/Emirates Post fee links.",
+      "recommended_action": "Verify UAE PASS notifications only inside the official UAE PASS app and never approve unknown logins.",
+      "patterns": [
+        "\\b(?:uae\\s+pass\\s+(?:suspended|approve\\s+now)|salik\\s+fine\\s+link|emirates\\s+post\\s+customs\\s+fee|emirates\\s+id\\s+kyc\\s+freeze)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "UAE government services portal is available at u.ae."
+  ]
+}

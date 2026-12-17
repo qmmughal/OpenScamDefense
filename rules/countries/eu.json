@@ -1,0 +1,31 @@
+{
+  "country_code": "EU",
+  "country_name": "European Union",
+  "languages": ["de", "fr", "es", "pt", "en"],
+  "official_domains": ["europa.eu", "europol.europa.eu", "dhl.com", "dhl.de", "laposte.fr", "correos.es"],
+  "payment_systems": ["SEPA", "SEPA Instant", "Bizum", "iDEAL", "Wero"],
+  "local_brands": ["DHL", "La Poste", "Correos", "Europol", "SEPA"],
+  "reporting_resources": [
+    {"name": "Europol Cybercrime Reporting Links", "contact": "National Police / CERT", "url": "https://www.europol.europa.eu/report-a-crime"}
+  ],
+  "localized_warnings": {
+    "en": "Europol never emails arrest warrants or fines demanding SEPA instant transfers to unfamiliar IBANs."
+  },
+  "scam_rules": [
+    {
+      "id": "eu_sepa_europol_customs_scam",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.66,
+      "title": "EU Europol warrant / SEPA instant IBAN redirection lure",
+      "explanation": "Fake Europol cyber-brigade extortion notices or urgent SEPA instant IBAN changes.",
+      "recommended_action": "Verify IBAN changes by voice call and ignore threatening 'Europol judicial' emails.",
+      "patterns": [
+        "\\b(?:europol\\s+(?:arrest|judicial\\s+summons|cyber\\s+brigade)|sepa\\s+instant\\s+to\\s+updated\\s+iban)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "Monthly SEPA direct debit statement received from utility provider."
+  ]
+}

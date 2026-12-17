@@ -1,0 +1,31 @@
+{
+  "country_code": "UK",
+  "country_name": "United Kingdom",
+  "languages": ["en"],
+  "official_domains": ["gov.uk", "hmrc.gov.uk", "nhs.uk", "royalmail.com", "ncsc.gov.uk", "actionfraud.police.uk"],
+  "payment_systems": ["Faster Payments", "BACS", "CHAPS"],
+  "local_brands": ["HMRC", "Royal Mail", "DVLA", "NHS", "Ofgem", "TV Licensing"],
+  "reporting_resources": [
+    {"name": "Action Fraud / NCSC", "contact": "7726 (SMS) / 0300 123 2040", "url": "https://www.ncsc.gov.uk/collection/phishing-scam-emails"}
+  ],
+  "localized_warnings": {
+    "en": "Forward suspicious UK scam texts free to 7726 and suspicious emails to report@phishing.gov.uk."
+  },
+  "scam_rules": [
+    {
+      "id": "uk_hmrc_dvla_ofgem_rebate",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.65,
+      "title": "UK HMRC / DVLA / Ofgem energy rebate phishing lure",
+      "explanation": "Fake UK government tax rebates, DVLA vehicle tax renewals, or Ofgem energy bill relief links.",
+      "recommended_action": "Access HMRC or DVLA only through official .gov.uk pages.",
+      "patterns": [
+        "\\b(?:hmrc\\s+tax\\s+rebate|dvla\\s+vehicle\\s+tax\\s+failed|ofgem\\s+energy\\s+bill\\s+rebate|tv\\s+licensing\\s+direct\\s+debit\\s+failed)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "Reminder: Self Assessment tax return information is published at gov.uk."
+  ]
+}

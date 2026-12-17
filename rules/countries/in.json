@@ -1,0 +1,34 @@
+{
+  "country_code": "IN",
+  "country_name": "India",
+  "languages": ["hi", "hi-Latn", "en", "bn", "pa"],
+  "official_domains": ["gov.in", "nic.in", "uidai.gov.in", "rbi.org.in", "npci.org.in", "cybercrime.gov.in", "sbi.co.in"],
+  "payment_systems": ["UPI", "PhonePe", "Google Pay", "Paytm", "BHIM", "IMPS"],
+  "local_brands": ["Aadhaar", "UIDAI", "TRAI", "RBI", "SBI", "HDFC", "ICICI", "India Post"],
+  "reporting_resources": [
+    {"name": "National Cyber Crime Reporting Portal", "contact": "1930", "url": "https://cybercrime.gov.in/"}
+  ],
+  "localized_warnings": {
+    "en": "Remember: entering a UPI PIN sends money—you never need a UPI PIN or QR scan to receive funds.",
+    "hi": "UPI पिन केवल पैसे भेजने के लिए होता है, पैसे प्राप्त करने के लिए कभी OTP या पिन न डालें।",
+    "hi-Latn": "Paise receive karne ke liye kabhi UPI PIN ya QR scan ki zaroorat nahi hoti."
+  },
+  "scam_rules": [
+    {
+      "id": "in_upi_kyc_trai_digital_arrest",
+      "category": "impersonation",
+      "severity": "critical",
+      "weight": 0.74,
+      "title": "India UPI / KYC / TRAI disconnection / 'digital arrest' scam",
+      "explanation": "Fake TRAI/CBI 'digital arrest' threats or KYC/electricity disconnection messages urging immediate UPI PIN or remote-app installation.",
+      "recommended_action": "Indian law enforcement never conducts 'digital arrests' over video calls. Report to cybercrime.gov.in or dial 1930.",
+      "patterns": [
+        "\\b(?:digital\\s+arrest|trai\\s+notice|aadhaar\\s+pan\\s+kyc|sim\\s+disconnect(?:ion)?\\s+within\\s+2\\s+hours)\\b",
+        "\\b(?:enter\\s+upi\\s+pin\\s+to\\s+receive|scan\\s+qr\\s+to\\s+receive\\s+cashback|paytm\\s+kyc\\s+suspend)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "Your SBI savings statement for November is ready in the YONO app. Never share your OTP with anyone."
+  ]
+}

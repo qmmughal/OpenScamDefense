@@ -1,0 +1,32 @@
+{
+  "country_code": "CA",
+  "country_name": "Canada",
+  "languages": ["en", "fr"],
+  "official_domains": ["canada.ca", "canadapost-postescanada.ca", "antifraudcentre-centreantifraude.ca"],
+  "payment_systems": ["Interac e-Transfer", "EFT"],
+  "local_brands": ["CRA", "Canada Post", "Service Canada", "Interac", "Hydro One"],
+  "reporting_resources": [
+    {"name": "Canadian Anti-Fraud Centre", "contact": "1-888-495-8501", "url": "https://antifraudcentre-centreantifraude.ca/"}
+  ],
+  "localized_warnings": {
+    "en": "The CRA never accepts Interac e-Transfer, gift cards, or cryptocurrency.",
+    "fr": "L'ARC n'accepte jamais les virements Interac, cartes-cadeaux ou cryptomonnaies."
+  },
+  "scam_rules": [
+    {
+      "id": "ca_cra_interac_refund_scam",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.66,
+      "title": "Canada CRA / Interac e-Transfer phishing lure",
+      "explanation": "Fake CRA benefit deposits or Interac e-Transfer spoof links harvesting Canadian bank logins.",
+      "recommended_action": "Verify Interac deposits only inside your bank's official mobile app.",
+      "patterns": [
+        "\\b(?:cra\\s+benefit\\s+deposit|interac\\s+e-transfer\\s+(?:expired|blocked)|service\\s+canada\\s+sin\\s+suspended)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "CRA My Account tax slips are accessible on canada.ca."
+  ]
+}

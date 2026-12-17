@@ -16,29 +16,30 @@ OpenScamDefense is structured as a modular monorepo prioritizing:
 ```text
 ai-scam-detector/
 ├── openscamdefense/       # Namespace bridge mapping monorepo modules cleanly
-├── core/                  # Domain models, auth/RBAC, Fernet storage, audit log, PSL domain parser, canonical rule engine, policy, scoring & pipeline
-├── rules/                 # Canonical cross-platform JSON rule bundles, specialized modules, PSL subset, JS compiler & golden fixtures
+├── core/                  # Domain models, auth/RBAC, Fernet storage, audit log, PSL domain parser, canonical rule engine, country packs, i18n (19+ langs), policy, scoring & pipeline
+├── rules/                 # Canonical cross-platform JSON rule bundles, specialized modules, 13 country packs, PSL subset, JS compiler & golden fixtures
 ├── detectors/             # BaseDetector ABC, Text/URL/Email/QR/Audio, plus Phase 7 conversation/, document/, voice/, visual/ & specialized.py
+├── intelligence/          # Phase 8 OpenScamIntel: LocalIntelDB, anti-PII/anti-poisoning, Ed25519 keyring federation, rollback protection, appeals, campaign clustering & feed parsers
 ├── providers/             # BaseModelProvider, ModelRegistry, RuleOnly, LocalStatistical, Ollama, ONNX, HF, plus Phase 7 stt/ & audio/
-├── api/                   # FastAPI application, streaming size cap, LRU rate limiting, auth/RBAC & TAXII endpoints
-├── cli/                   # Click + Rich CLI (`openscamdefense`)
+├── api/                   # FastAPI application, streaming size cap, LRU rate limiting, auth/RBAC, TAXII & /api/v1/intel + /api/v1/countries endpoints
+├── cli/                   # Click + Rich CLI (`openscamdefense`) incl. `countries`, `leaderboard`, `intel-match`
 ├── web/                   # Accessible React + TypeScript + Vite web application (PWA)
 ├── browser-extension/     # Minimal-permission Chrome/Edge MV3 & Firefox extension sharing canonical JS rules
 ├── sdk/                   # Standalone Python (`openscamdefense-sdk`) and TypeScript (`@qmmughal/openscamdefense-sdk`) SDKs
 ├── protocol/              # Versioned `osd-intel/v1` schema, anti-PII validator, STIX 2.1, MISP & Ed25519 signing
 ├── models/                # Disjoint synthetic training fixtures, model cards, FP32 & INT8 ONNX artifacts
 ├── datasets/              # Automated dataset PII & leakage validator
-├── benchmarks/            # OpenScamBench v1/v2/v3 runner, calibration metrics & reproducible reports
+├── benchmarks/            # OpenScamBench v1/v2/v3/v4 runner, PR-AUC/Brier/ECE, PII redactor, split hygiene & reproducible leaderboard
 ├── huggingface/           # Hugging Face Static Space & Gradio app
-├── scripts/               # Security hygiene check, CycloneDX SBOM generator & wheel smoke tester
+├── scripts/               # Security hygiene check, language capability measurement, CycloneDX SBOM generator & wheel smoke tester
 ├── tests/                 # Unit, integration, offline-proof, security hardening, cross-platform & Playwright E2E tests
-├── docs/                  # Plugin guide & Architecture Decision Records (ADRs)
+├── docs/                  # Plugin guide, measured language capabilities & Architecture Decision Records (ADRs)
 ├── deployment/            # Hardened Dockerfiles, nginx config, docker-compose.yml
 ├── examples/              # Python, cURL & enterprise SIEM CEF/JSON examples
 └── .github/               # Issue templates, PR template, CI matrix, Security Gate & Release workflows
 ```
 
-*(Updated through Phase 6 hardening: canonical cross-platform rules, auth/RBAC, encrypted SQLite, offline PSL, correlation-damped scoring, and provider fault isolation.)*
+*(Updated through Phase 8: OpenScamIntel federated threat intel, 13 country packs, 19+ language support, and OpenScamBench v4 calibration/leaderboard infrastructure.)*
 
 ---
 

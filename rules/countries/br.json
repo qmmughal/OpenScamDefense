@@ -1,0 +1,31 @@
+{
+  "country_code": "BR",
+  "country_name": "Brazil & Latin America",
+  "languages": ["pt", "es"],
+  "official_domains": ["gov.br", "bcb.gov.br", "correios.com.br", "cert.br"],
+  "payment_systems": ["Pix", "Boleto", "SPEI"],
+  "local_brands": ["Receita Federal", "Correios", "Pix", "Nubank", "Mercado Livre"],
+  "reporting_resources": [
+    {"name": "CERT.br / Gov.br", "contact": "https://www.cert.br/", "url": "https://www.cert.br/"}
+  ],
+  "localized_warnings": {
+    "pt": "Desconfie do golpe do Pix errado ou taxas alfandegárias dos Correios fora do portal oficial correios.com.br."
+  },
+  "scam_rules": [
+    {
+      "id": "br_pix_receita_correios_scam",
+      "category": "financial_fraud",
+      "severity": "high",
+      "weight": 0.68,
+      "title": "Brazil Pix MED / Receita Federal CPF / Correios customs scam",
+      "explanation": "Fake Pix error refund requests (MED abuse), CPF suspension threats, or fake Correios tax links.",
+      "recommended_action": "For mistaken Pix receipts, only use your bank's official Pix Devolução feature—never transfer to a third party.",
+      "patterns": [
+        "\\b(?:pix\\s+(?:errado|devolu[çc][ãa]o)\\s+para\\s+outra\\s+chave|cpf\\s+(?:suspenso|irregular)\\s+receita|taxa\\s+correios\\s+encomenda\\s+retida|receita\\s+federal.{0,65}pix)\\b"
+      ]
+    }
+  ],
+  "benign_test_cases": [
+    "Acesse serviços federais com segurança em gov.br."
+  ]
+}
