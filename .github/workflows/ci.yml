@@ -107,7 +107,16 @@ jobs:
       - name: Run API container smoke check
         run: |
           docker run -d --name osd-api-ci -p 127.0.0.1:18000:8000 openscamdefense-api:ci
-          sleep 5
-          curl -fsS http://127.0.0.1:18000/health
-          curl -fsS -X POST http://127.0.0.1:18000/api/v1/analyze/url -H "Content-Type: application/json" -d '{"url":"https://paypa1-security-verify.xyz"}' | grep -q "high\|critical"
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18000/health; then
+              echo ""
+              break
+            fi
+            sleep 1
+          done
+          if ! curl -fsS http://127.0.0.1:18000/health; then
+            docker logs osd-api-ci || true
+            exit 1
+          fi
+          curl -fsS -X POST http://127.0.0.1:18000/api/v1/analyze/url -H "Content-Type: application/json" -d '{"url":"https://paypa1-security-verify.xyz"}' | grep -q -E "high|critical"
           docker rm -f osd-api-ci

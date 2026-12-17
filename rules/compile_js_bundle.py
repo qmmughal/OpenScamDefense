@@ -80,8 +80,9 @@ def main() -> int:
     expected = build_js_source()
     if args.check:
         stale = []
+        norm_expected = expected.replace("\r\n", "\n")
         for target in TARGETS:
-            if not target.exists() or target.read_text(encoding="utf-8") != expected:
+            if not target.exists() or target.read_text(encoding="utf-8").replace("\r\n", "\n") != norm_expected:
                 stale.append(str(target.relative_to(ROOT)))
         if stale:
             print("Canonical JS rule bundle is out of date for:", ", ".join(stale), file=sys.stderr)

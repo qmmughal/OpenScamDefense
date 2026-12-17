@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import base64
+import binascii
+import logging
 from typing import Optional
+
+_logger = logging.getLogger(__name__)
 
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
@@ -25,8 +29,8 @@ def _derive_fernet_key(secret: str) -> bytes:
         if len(decoded) == 32 and len(cleaned) == 44:
             Fernet(cleaned)
             return cleaned
-    except Exception:
-        pass
+    except (ValueError, binascii.Error) as exc:
+        _logger.debug("Input secret is not a raw 32-byte Fernet key; deriving via PBKDF2: %s", type(exc).__name__)
 
     kdf = PBKDF2HMAC(
         algorithm=hashes.SHA256(),

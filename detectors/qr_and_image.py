@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Tuple
@@ -27,6 +28,8 @@ MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB
 MAX_IMAGE_PIXELS = 4096 * 4096
 
 Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+
+_logger = logging.getLogger(__name__)
 
 _PAYMENT_URI_PREFIXES = ("bitcoin:", "ethereum:", "solana:", "upi://", "litecoin:")
 
@@ -196,8 +199,8 @@ def decode_qr_codes_offline(image: Image.Image) -> List[str]:
                     cleaned = (item or "").strip()
                     if cleaned and cleaned not in found:
                         found.append(cleaned)
-        except Exception:
-            pass
+        except cv2.error as exc:
+            _logger.debug("OpenCV detectAndDecodeMulti skipped: %s", exc)
         if not found:
             val, _, _ = detector.detectAndDecode(mat)
             cleaned = (val or "").strip()

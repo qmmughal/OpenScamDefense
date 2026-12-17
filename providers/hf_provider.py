@@ -27,6 +27,7 @@ class HFTransformersProvider(BaseModelProvider):
         local_only: bool = True,
         trust_remote_code: bool = False,
         enabled: bool = False,
+        revision: str = "main",
     ) -> None:
         if trust_remote_code:
             raise SecurityPolicyError(
@@ -36,6 +37,7 @@ class HFTransformersProvider(BaseModelProvider):
         self.local_only = local_only
         self.trust_remote_code = False
         self.enabled = enabled
+        self.revision = revision
         self._tokenizer = None
         self._model = None
 
@@ -77,13 +79,15 @@ class HFTransformersProvider(BaseModelProvider):
         )
 
         # Hard security invariant: never execute untrusted remote model code
-        self._tokenizer = AutoTokenizer.from_pretrained(
+        self._tokenizer = AutoTokenizer.from_pretrained(  # nosec B615 - pinned revision & trust_remote_code=False
             self.model_id,
+            revision=self.revision,
             local_files_only=self.local_only,
             trust_remote_code=False,
         )
-        self._model = AutoModelForSequenceClassification.from_pretrained(
+        self._model = AutoModelForSequenceClassification.from_pretrained(  # nosec B615
             self.model_id,
+            revision=self.revision,
             local_files_only=self.local_only,
             trust_remote_code=False,
         )

@@ -82,15 +82,23 @@ class TestONNXAndHFProviders(unittest.TestCase):
         try:
             import torch as _torch_mod
         except ImportError:
+            class _NoGradCtx:
+                def __enter__(self):
+                    return None
+
+                def __exit__(self, *args):
+                    return False
+
             _torch_mod = types.ModuleType("torch")
             _torch_mod.tensor = lambda data: data
-            _torch_mod.no_grad = lambda: types.SimpleNamespace(
-                __enter__=lambda self=None: None, __exit__=lambda *a: None
-            )
+            _torch_mod.no_grad = lambda: _NoGradCtx()
 
             class _FakeProbVec:
                 def __init__(self, probs):
                     self._probs = probs
+
+                def numel(self):
+                    return len(self._probs)
 
                 def __getitem__(self, idx):
                     class _Scalar:
