@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased - Phase 5] - 2026-12-17
+## [0.5.0] - 2026-12-17 (Phase 5 Quantized INT8, 14 Languages & UI Parity)
 
 ### Added
 - Dynamic INT8 quantized ONNX artifact (`models/artifacts/osd_text_mlp_v1_int8.onnx`, 134 KB) and 10-bin ECE + Brier Score calibration comparison (`benchmarks/compare_providers.py`).

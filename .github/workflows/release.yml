@@ -40,8 +40,21 @@ jobs:
           node --test browser-extension/test/analyzer.test.mjs
           mkdir -p release/npm release/extensions
           cd sdk/typescript && npm pack --pack-destination ../../release/npm && cd ../..
-          python -c "import zipfile, pathlib; ext=pathlib.Path('browser-extension'); out=pathlib.Path('release/extensions');
-          [zipfile.ZipFile(out/f'openscamdefense-chrome-edge-{tag}.zip','w',zipfile.ZIP_DEFLATED).write(p,p.relative_to(ext).as_posix()) for tag in ['${{ github.ref_name }}'] for p in ext.rglob('*') if p.is_file() and 'test' not in p.parts and p.name!='manifest.firefox.json']"
+          python -c "
+          import pathlib, zipfile
+          ext = pathlib.Path('browser-extension')
+          out = pathlib.Path('release/extensions')
+          tag = '${{ github.ref_name }}'
+          with zipfile.ZipFile(out / f'openscamdefense-chrome-edge-{tag}.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
+              for p in ext.rglob('*'):
+                  if p.is_file() and 'test' not in p.parts and p.name != 'manifest.firefox.json':
+                      zf.write(p, p.relative_to(ext).as_posix())
+          with zipfile.ZipFile(out / f'openscamdefense-firefox-{tag}.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
+              for p in ext.rglob('*'):
+                  if p.is_file() and 'test' not in p.parts and p.name != 'manifest.json':
+                      arcname = 'manifest.json' if p.name == 'manifest.firefox.json' else p.relative_to(ext).as_posix()
+                      zf.write(p, arcname)
+          "
       - name: Publish GitHub Release assets
         uses: softprops/action-gh-release@v2
         with:
@@ -72,7 +85,9 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist-core/
+          skip-existing: true
       - name: Publish SDK to PyPI via Trusted Publishing
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist-sdk/
+          skip-existing: true

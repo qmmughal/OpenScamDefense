@@ -45,8 +45,8 @@ const SHORTENERS = new Set(["bit.ly", "tinyurl.com", "t.co", "rb.gy", "cutt.ly",
 const SUSPICIOUS_TLDS = new Set(["xyz", "top", "click", "tk", "ml", "ga", "cf", "gq", "icu", "vip", "sbs", "cfd"]);
 
 const BENIGN_OTP_GUARDS = [
-  /\b(?:never|do\s+not|don't)\s+(?:share|give|send|tell)\s+(?:this|your)\s+(?:code|otp|pin|password)\b/i,
-  /\bno\s+representative\s+will\s+(?:ever\s+)?ask\s+for\s+(?:this|your)\s+(?:code|otp|pin)\b/i,
+  /\b(?:never|do\s+not|don't)\s+(?:share|give|send|tell)\s+(?:this|your)\s+(?:code|otp|one[- ]time\s+passcode|pin|password)\b/i,
+  /\bno\s+representative\s+will\s+(?:ever\s+)?ask\s+for\s+(?:this|your)\s+(?:code|otp|one[- ]time\s+passcode|pin)\b/i,
 ];
 
 const TEXT_RULES = [
@@ -124,6 +124,55 @@ const TEXT_RULES = [
     patterns: [
       /\b(?:enter|verify|sync|validate|recover|share)\b.{0,35}\b(?:seed\s+phrase|recovery\s+phrase|secret\s+phrase|12[- ]word|24[- ]word|private\s+key)\b/i,
       /\b(?:guaranteed|risk[- ]?free)\s+(?:\d+%\s+)?(?:daily\s+)?(?:profit|roi|return)\b.{0,45}\b(?:crypto|bitcoin|usdt)\b/i,
+    ],
+    guards: [],
+  },
+  {
+    id: "bec_wire_transfer_change",
+    category: "financial_fraud",
+    severity: "high",
+    weight: 0.68,
+    title: "Business Email Compromise (BEC) / sudden wire instruction change",
+    explanation:
+      "Requests an urgent update to vendor bank details, IBAN, routing numbers, or confidential wire transfers.",
+    action: "Verify any bank-detail or wire-transfer change out-of-band using a known trusted phone number.",
+    patterns: [
+      /\b(?:updated|new|changed)\s+(?:bank\s+details|wire\s+instructions|iban|routing\s+number|beneficiary\s+account)\b/i,
+      /\b(?:wire|transfer)\b.{0,45}\b(?:urgently|confidentially|today)\b.{0,45}\b(?:new\s+account|updated\s+iban)\b/i,
+    ],
+    guards: [],
+  },
+  {
+    id: "vishing_call_scam",
+    category: "impersonation",
+    severity: "high",
+    weight: 0.66,
+    title: "Phone / voicemail ('vishing') safe-account or secrecy script",
+    explanation:
+      "Pressures you to move savings into a 'safe/protected account', stay on the line, or withhold details from bank tellers.",
+    action: "Hang up immediately. Real banks and police never ask you to move funds to a 'safe account' or hide truth from tellers.",
+    patterns: [
+      /\b(?:move|transfer)\s+(?:your\s+)?(?:funds|money|savings)\s+(?:to|into)\s+(?:a\s+)?(?:safe|protected|government|reserve)\s+account\b/i,
+      /\b(?:do\s+not\s+hang\s+up|stay\s+on\s+the\s+line|don't\s+tell\s+(?:the\s+)?bank\s+teller)\b/i,
+    ],
+    guards: [],
+  },
+  {
+    id: "multilingual_scam_cues",
+    category: "phishing",
+    severity: "high",
+    weight: 0.62,
+    title: "Multilingual phishing or account-suspension lure",
+    explanation:
+      "Matches high-confidence scam phrases across supported languages (Chinese, Japanese, Turkish, Vietnamese, Spanish, French, German, Portuguese, Arabic, Urdu, Hindi, Indonesian, Russian).",
+    action: "Verify independently through the organization's official website or app before clicking links or sharing codes.",
+    patterns: [
+      /(?:账户.{0,10}冻结|验证码.{0,10}提供|安全账户)/,
+      /(?:口座.{0,10}凍結|認証コード.{0,10}入力|未納料金)/,
+      /(?:hesabınız\s+askıya\s+alındı|doğrulama\s+kodunu\s+paylaşın|kart\s+bilgilerinizi\s+güncelleyin)/i,
+      /(?:tài\s+khoản.{0,15}bị\s+khóa|mã\s+otp|chuyển\s+tiền\s+khẩn\s+cấp)/i,
+      /(?:su\s+cuenta\s+ha\s+sido\s+suspendida|votre\s+compte\s+est\s+suspendu|ihr\s+konto\s+wurde\s+gesperrt|sua\s+conta\s+foi\s+suspensa)/i,
+      /(?:تم\s+تعليق\s+حسابك|آپ\s+کا\s+اکاؤنٹ\s+معطل|आपका\s+खाता\s+निलंबित|akun\s+anda\s+ditangguhkan|ваша\s+учетная\s+запись\s+заблокирована)/i,
     ],
     guards: [],
   },
