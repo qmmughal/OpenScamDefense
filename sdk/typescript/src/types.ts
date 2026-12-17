@@ -1,4 +1,13 @@
-export type InputType = "text" | "url" | "combined" | "email" | "image" | "qr" | "audio";
+export type InputType =
+  | "text"
+  | "url"
+  | "combined"
+  | "email"
+  | "image"
+  | "qr"
+  | "audio"
+  | "conversation"
+  | "document";
 export type RiskCategory = "low" | "moderate" | "high" | "critical";
 
 export interface Indicator {
@@ -38,7 +47,28 @@ export interface AnalysisResult {
   summary: string;
 }
 
+export interface GuardToolDecision {
+  tool: string;
+  decision: "allow" | "require_approval" | "block";
+  allowed_to_proceed: boolean;
+  requires_human_approval: boolean;
+  mandatory_approval_reason?: string | null;
+  risk_category: RiskCategory;
+  risk_score: number;
+  sensitive_data_detected: boolean;
+  reasons: string[];
+  recommended_actions: string[];
+}
+
 export interface ClientOptions {
   baseUrl?: string;
+  apiKey?: string;
+  bearerToken?: string;
+  clientVersion?: string;
+  timeoutMs?: number;
   fetchImpl?: typeof fetch;
+}
+
+export interface RequestOptions {
+  signal?: AbortSignal;
 }

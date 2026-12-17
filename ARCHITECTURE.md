@@ -20,12 +20,15 @@ ai-scam-detector/
 ├── rules/                 # Canonical cross-platform JSON rule bundles, specialized modules, 13 country packs, PSL subset, JS compiler & golden fixtures
 ├── detectors/             # BaseDetector ABC, Text/URL/Email/QR/Audio, plus Phase 7 conversation/, document/, voice/, visual/ & specialized.py
 ├── intelligence/          # Phase 8 OpenScamIntel: LocalIntelDB, anti-PII/anti-poisoning, Ed25519 keyring federation, rollback protection, appeals, campaign clustering & feed parsers
+├── integrations/          # Phase 9 OpenScamGuard AI Agent Security Gateway, 10-tool JSON-RPC 2.0 MCP stdio server, LangGraph & Semantic Kernel adapters
+├── desktop/               # Phase 9 OpenScamDesktop core (manual opt-in clipboard scanner, drag-drop inspector, tray orchestrator) + Tauri v2 shell
+├── mobile/                # Phase 9 Capacitor mobile engine (canonical offline rules, WebCrypto AES-GCM history, Android/iOS explicit share targets)
 ├── providers/             # BaseModelProvider, ModelRegistry, RuleOnly, LocalStatistical, Ollama, ONNX, HF, plus Phase 7 stt/ & audio/
-├── api/                   # FastAPI application, streaming size cap, LRU rate limiting, auth/RBAC, TAXII & /api/v1/intel + /api/v1/countries endpoints
-├── cli/                   # Click + Rich CLI (`openscamdefense`) incl. `countries`, `leaderboard`, `intel-match`
+├── api/                   # FastAPI application, streaming size cap, LRU rate limiting, auth/RBAC, TAXII, intel/countries & /api/v1/guard endpoints
+├── cli/                   # Click + Rich CLI (`openscamdefense`) incl. `countries`, `leaderboard`, `intel-match`, `mcp-serve`
 ├── web/                   # Accessible React + TypeScript + Vite web application (PWA)
-├── browser-extension/     # Minimal-permission Chrome/Edge MV3 & Firefox extension sharing canonical JS rules
-├── sdk/                   # Standalone Python (`openscamdefense-sdk`) and TypeScript (`@qmmughal/openscamdefense-sdk`) SDKs
+├── browser-extension/     # Chrome/Edge MV3 & Firefox extension with minimal default permissions + opt-in real-time phishing/link/form protection
+├── sdk/                   # Python (`openscamdefense-sdk`), TypeScript/Browser JS (`@qmmughal/openscamdefense-sdk`), and `.NET 10` (`OpenScamDefense.Sdk`) SDKs
 ├── protocol/              # Versioned `osd-intel/v1` schema, anti-PII validator, STIX 2.1, MISP & Ed25519 signing
 ├── models/                # Disjoint synthetic training fixtures, model cards, FP32 & INT8 ONNX artifacts
 ├── datasets/              # Automated dataset PII & leakage validator
@@ -39,7 +42,7 @@ ai-scam-detector/
 └── .github/               # Issue templates, PR template, CI matrix, Security Gate & Release workflows
 ```
 
-*(Updated through Phase 8: OpenScamIntel federated threat intel, 13 country packs, 19+ language support, and OpenScamBench v4 calibration/leaderboard infrastructure.)*
+*(Updated through Phase 9: OpenScamGuard MCP security gateway, opt-in browser protection, mobile/desktop cores, and Python/TS/Browser/.NET SDK ecosystem.)*
 
 ---
 

@@ -1,6 +1,9 @@
 import { analyzeTextLocal, analyzeUrlLocal } from "../src/local_analyzer.js";
+import { addSiteException, isSiteAllowed, removeSiteException } from "../src/protection.js";
 
 const protectionSelect = document.getElementById("protection-level");
+const realtimeToggle = document.getElementById("realtime-toggle");
+const toggleExceptionBtn = document.getElementById("toggle-exception-btn");
 const checkTabBtn = document.getElementById("check-tab-btn");
 const checkTextBtn = document.getElementById("check-text-btn");
 const textArea = document.getElementById("selected-text");
@@ -35,19 +38,56 @@ function renderResult(res) {
   resultBox.appendChild(note);
 }
 
-chrome.storage.local.get(["protectionLevel", "pendingSelectionText"], (stored) => {
-  if (stored.protectionLevel) {
-    protectionSelect.value = stored.protectionLevel;
+chrome.storage.local.get(
+  ["protectionLevel", "realtimeProtectionEnabled", "pendingSelectionText"],
+  (stored) => {
+    if (stored.protectionLevel) {
+      protectionSelect.value = stored.protectionLevel;
+    }
+    if (realtimeToggle) {
+      realtimeToggle.checked = Boolean(stored.realtimeProtectionEnabled);
+    }
+    if (stored.pendingSelectionText) {
+      textArea.value = stored.pendingSelectionText;
+      chrome.storage.local.remove(["pendingSelectionText"]);
+    }
   }
-  if (stored.pendingSelectionText) {
-    textArea.value = stored.pendingSelectionText;
-    chrome.storage.local.remove(["pendingSelectionText"]);
-  }
-});
+);
 
 protectionSelect.addEventListener("change", () => {
   chrome.storage.local.set({ protectionLevel: protectionSelect.value });
 });
+
+if (realtimeToggle) {
+  realtimeToggle.addEventListener("change", async () => {
+    if (realtimeToggle.checked && chrome.permissions && chrome.permissions.request) {
+      const granted = await chrome.permissions.request({
+        permissions: ["webNavigation", "scripting"],
+        origins: ["https://*/*", "http://*/*"],
+      });
+      if (!granted) {
+        realtimeToggle.checked = false;
+        chrome.storage.local.set({ realtimeProtectionEnabled: false });
+        return;
+      }
+    }
+    chrome.storage.local.set({ realtimeProtectionEnabled: realtimeToggle.checked });
+  });
+}
+
+if (toggleExceptionBtn) {
+  toggleExceptionBtn.addEventListener("click", async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const url = tab?.url || "";
+    chrome.storage.local.get(["allowedSites"], (cfg) => {
+      const sites = cfg.allowedSites || [];
+      const updated = isSiteAllowed(url, sites)
+        ? removeSiteException(url, sites)
+        : addSiteException(url, sites);
+      chrome.storage.local.set({ allowedSites: updated });
+    });
+  });
+}
 
 checkTabBtn.addEventListener("click", async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

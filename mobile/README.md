@@ -1,14 +1,14 @@
-# OpenScamDefense Mobile Companion (PWA & Capacitor Scaffold)
+# OpenScamDefense Mobile (`mobile/`)
 
-The web interface (`web/`) includes a privacy-preserving Progressive Web App manifest (`web/public/manifest.webmanifest`) and service worker (`web/public/sw.js`) that caches only the static UI shell—never `/api/` analysis payloads.
+Cross-platform Capacitor application core supporting **explicit user-initiated** phishing, URL, QR, conversation, and self-hosted backend checks without covert SMS, call log, or contacts access.
 
-## Packaging for Android / iOS with Capacitor
+## Included Modules
+- `src/engine.js` — Offline canonical-rule scam/URL/QR/conversation engine + local threat-intel lookup + optional self-hosted backend client.
+- `src/encrypted_history.js` — WebCrypto PBKDF2 + AES-GCM encrypted local history store with per-item deletion and full wipe.
+- `src/share_target.js` — Explicit OS share payload normalizer enforcing `explicitUserShare: true`.
+- `android/share_intent_template.xml` & `ios/ShareExtensionTemplate.swift` — OS share target templates requiring **no** `READ_SMS`, `READ_CALL_LOG`, or `READ_CONTACTS`.
 
-```bash
-cd web && npm run build
-npx cap add android
-npx cap add ios
-npx cap sync
-```
-
-Configure the mobile build to point `VITE_API_BASE_URL` at your self-hosted OpenScamDefense backend over HTTPS.
+## Build Prerequisites & Host Blockers
+Native `.apk`/`.aab` and `.ipa` binaries require platform SDKs that are not preinstalled in this environment:
+- **Android**: JDK 17+ (`java`), Android SDK/Build-Tools (`adb`, Gradle), and `npx cap add android`.
+- **iOS**: macOS with Xcode & CocoaPods and Apple signing certificates.

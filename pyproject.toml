@@ -93,6 +93,12 @@ packages = [
     "openscamdefense.benchmarks",
     "openscamdefense.rules",
     "openscamdefense.intelligence",
+    "openscamdefense.integrations",
+    "openscamdefense.integrations.agent_gateway",
+    "openscamdefense.integrations.mcp",
+    "openscamdefense.integrations.langgraph",
+    "openscamdefense.integrations.semantic_kernel",
+    "openscamdefense.desktop",
 ]
 
 [tool.setuptools.package-dir]
@@ -112,6 +118,12 @@ packages = [
 "openscamdefense.benchmarks" = "benchmarks"
 "openscamdefense.rules" = "rules"
 "openscamdefense.intelligence" = "intelligence"
+"openscamdefense.integrations" = "integrations"
+"openscamdefense.integrations.agent_gateway" = "integrations/agent_gateway"
+"openscamdefense.integrations.mcp" = "integrations/mcp"
+"openscamdefense.integrations.langgraph" = "integrations/langgraph"
+"openscamdefense.integrations.semantic_kernel" = "integrations/semantic_kernel"
+"openscamdefense.desktop" = "desktop/openscamdesktop"
 
 [tool.setuptools.package-data]
 "openscamdefense.benchmarks" = ["datasets/*.jsonl", "datasets/*.md"]

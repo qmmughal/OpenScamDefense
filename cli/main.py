@@ -477,5 +477,13 @@ def intel_match_cmd(value: str, db: Optional[Path], as_json: bool) -> None:
         console.print(f"  - [{item['type']}] {item['value']} (confidence={item['confidence']})")
 
 
+@main.command("mcp-serve")
+def mcp_serve_cmd() -> None:
+    """Start the OpenScamGuard MCP stdio server (JSON-RPC 2.0)."""
+    from openscamdefense.integrations.mcp import OpenScamGuardMCPServer
+
+    OpenScamGuardMCPServer().serve_stdio()
+
+
 if __name__ == "__main__":
     main()

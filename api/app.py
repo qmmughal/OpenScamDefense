@@ -68,6 +68,7 @@ from openscamdefense.intelligence import (
     export_signed_bundle,
     import_signed_bundle,
 )
+from openscamdefense.integrations.agent_gateway import OpenScamGuardGateway
 from openscamdefense.providers.audio import MAX_VOICE_BYTES, VoiceValidationError
 from openscamdefense.providers.stt import ConsentRequiredError, discover_local_stt_backends
 from openscamdefense.providers.hf_provider import HFTransformersProvider
@@ -275,6 +276,7 @@ def create_app(
     registry = ModelRegistry()
     active_auth = auth_config if auth_config is not None else AuthConfig.from_env()
     audit = audit_logger if audit_logger is not None else SecurityAuditLogger()
+    guard_gateway = OpenScamGuardGateway(pipeline=pipeline, intel_db=intel_db, audit_logger=audit)
     if purged > 0:
         audit.record(
             "history_purged_retention",
@@ -1101,6 +1103,30 @@ def create_app(
         if detail is None:
             raise HTTPException(status_code=404, detail="Country pack not found.")
         return detail
+
+    @app.get("/api/v1/guard/tools", tags=["guard"])
+    def list_guard_tools(
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        tools = guard_gateway.tool_schemas()
+        return {"count": len(tools), "tools": tools}
+
+    @app.post("/api/v1/guard/tools/{tool_name}", tags=["guard"])
+    def call_guard_tool(
+        tool_name: str,
+        arguments: Dict[str, object],
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        try:
+            return guard_gateway.call_tool(tool_name=tool_name, arguments=arguments)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return app
 

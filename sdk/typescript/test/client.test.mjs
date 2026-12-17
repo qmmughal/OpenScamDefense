@@ -1,13 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { OpenScamDefenseClient, OpenScamDefenseError } from "../dist/index.js";
+import {
+  analyzeBrowserTextQuick,
+  OpenScamDefenseClient,
+  OpenScamDefenseError,
+} from "../dist/index.js";
 
-test("OpenScamDefenseClient sends analyzeText request and parses result", async () => {
-  let capturedUrl = "";
-  let capturedBody = "";
+test("OpenScamDefenseClient sends auth/version headers and parses analyzeText, batch, and guard", async () => {
+  const seenHeaders = [];
+  const seenPaths = [];
   const mockFetch = async (url, init) => {
-    capturedUrl = String(url);
-    capturedBody = String(init?.body ?? "");
+    seenPaths.push(new URL(String(url)).pathname);
+    seenHeaders.push(init?.headers ?? {});
+    const pathname = new URL(String(url)).pathname;
+    if (pathname.startsWith("/api/v1/guard/tools/")) {
+      return new Response(
+        JSON.stringify({
+          tool: "check_payment_request",
+          decision: "require_approval",
+          allowed_to_proceed: false,
+          requires_human_approval: true,
+          risk_category: "low",
+          risk_score: 0,
+          sensitive_data_detected: false,
+          reasons: ["Mandatory human verification"],
+          recommended_actions: ["Verify independently"],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
     return new Response(
       JSON.stringify({
         analysis_id: "osd_test_1",
@@ -32,13 +53,28 @@ test("OpenScamDefenseClient sends analyzeText request and parses result", async 
 
   const client = new OpenScamDefenseClient({
     baseUrl: "http://127.0.0.1:8000/",
+    apiKey: "test-api-key",
+    clientVersion: "0.9.0",
     fetchImpl: mockFetch,
   });
-  const res = await client.analyzeText("Buy Apple gift card");
-  assert.equal(capturedUrl, "http://127.0.0.1:8000/api/v1/analyze/text");
-  assert.match(capturedBody, /"save_to_history":false/);
-  assert.equal(res.risk_category, "high");
-  assert.equal(res.risk_score, 76.0);
+
+  const batch = await client.analyzeBatch([
+    { text: "Buy Apple gift card" },
+    { url: "https://paypa1-verify.xyz" },
+  ]);
+  assert.equal(batch.length, 2);
+  assert.deepEqual(seenPaths, ["/api/v1/analyze/text", "/api/v1/analyze/url"]);
+  assert.equal(seenHeaders[0]["X-OSD-API-Key"], "test-api-key");
+  assert.equal(seenHeaders[0]["X-OSD-Client-Version"], "0.9.0");
+
+  const guard = await client.callGuardTool("check_payment_request", {
+    instruction_text: "Pay invoice #12",
+  });
+  assert.equal(guard.requires_human_approval, true);
+  assert.equal(guard.allowed_to_proceed, false);
+
+  const quick = analyzeBrowserTextQuick("Send Apple gift card and seed phrase");
+  assert.equal(quick.riskCategory, "moderate");
 });
 
 test("OpenScamDefenseClient throws OpenScamDefenseError on HTTP 422", async () => {

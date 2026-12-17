@@ -21,7 +21,7 @@ jobs:
       - name: Run Bandit static security scan
         run: |
           python -m pip install bandit
-          bandit -q -r core detectors providers api cli protocol rules intelligence
+          bandit -q -r core detectors providers api cli protocol rules intelligence integrations desktop
       - name: Validate datasets for PII and leakage
         run: python datasets/validate_dataset.py
       - name: Check npm dependency advisories (web)

@@ -32,6 +32,11 @@ web/dist/
 sdk/typescript/dist/
 npm-debug.log*
 
+# .NET / Tauri build outputs
+sdk/dotnet/*/bin/
+sdk/dotnet/*/obj/
+desktop/src-tauri/target/
+
 # OS / Editor
 .DS_Store
 Thumbs.db
