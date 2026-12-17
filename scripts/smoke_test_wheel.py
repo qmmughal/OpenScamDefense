@@ -64,12 +64,15 @@ def main() -> int:
 
         smoke_code = (
             "from pathlib import Path; "
+            "from fastapi.testclient import TestClient; "
             "import openscamdefense; "
+            "from openscamdefense.api.app import app; "
             "from openscamdefense.core.pipeline import DetectionPipeline; "
             "p = Path(openscamdefense.__file__).resolve(); "
             "print('Loaded from:', p); "
             "res = DetectionPipeline().analyze_url('https://paypa1-security-verify.xyz/signin'); "
             "assert res.risk_category.value in {'high', 'critical'}, res.risk_category; "
+            "assert TestClient(app).get('/health').status_code == 200; "
             "print('Wheel smoke test OK:', res.risk_category.value, res.risk_score)"
         )
         subprocess.run([str(py_bin), "-c", smoke_code], cwd=str(tmp_path), env=env, check=True)
