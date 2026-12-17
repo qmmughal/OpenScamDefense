@@ -85,6 +85,7 @@ class Indicator(BaseModel):
     title: str
     explanation: str
     recommended_action: Optional[str] = None
+    correlation_group: Optional[str] = None
 
 
 class DetectorResult(BaseModel):
@@ -152,6 +153,11 @@ class AnalysisResult(BaseModel):
     analyzed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     processing_time_ms: float = Field(..., ge=0.0)
     summary: str
+    insufficient_information: bool = False
+    category_scores: Dict[str, float] = Field(default_factory=dict)
+    detector_availability: Dict[str, str] = Field(default_factory=dict)
+    model_failures: List[str] = Field(default_factory=list)
+    policy_profile: str = "balanced"
 
 
 class HistorySummaryItem(BaseModel):

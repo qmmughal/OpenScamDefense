@@ -1,3 +1,4 @@
 include LICENSE README.md THIRD_PARTY_LICENSES.md
 recursive-include benchmarks/datasets *.jsonl *.md
 recursive-include models *.jsonl *.md *.onnx *.sha256
+recursive-include rules *.json *.md

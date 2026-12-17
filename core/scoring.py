@@ -1,7 +1,8 @@
-"""Explainable risk scoring, uncertainty estimation, and defensive action synthesis."""
+"""Explainable risk scoring, evidence deduplication, correlation damping, and uncertainty estimation."""
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from openscamdefense.core.models import (
@@ -15,6 +16,7 @@ from openscamdefense.core.models import (
     UncertaintyAssessment,
     UncertaintyLevel,
 )
+from openscamdefense.core.policy import SecurityPolicy
 from openscamdefense.core.security import detect_non_latin_ratio
 
 _SEVERITY_FLOOR = {
@@ -67,25 +69,60 @@ _CATEGORY_ACTIONS: Dict[ScamCategory, List[str]] = {
 }
 
 
+def compute_category_scores(
+    indicators: Sequence[Indicator],
+    policy: Optional[SecurityPolicy] = None,
+) -> Dict[str, float]:
+    """Compute per-ScamCategory noisy-OR risk indices (0-100) with correlation damping."""
+    if not indicators:
+        return {}
+    active_policy = policy or SecurityPolicy()
+    by_cat: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
+    for ind in indicators:
+        group = ind.correlation_group or ind.category.value
+        by_cat[ind.category.value][group].append(max(0.0, min(0.95, ind.weight)))
+
+    scores: Dict[str, float] = {}
+    for cat_key, groups in by_cat.items():
+        survival = 1.0
+        for weights in groups.values():
+            ordered = sorted(weights, reverse=True)
+            for idx, w in enumerate(ordered):
+                eff = w if idx == 0 else w * active_policy.correlation_damping
+                survival *= 1.0 - eff
+        scores[cat_key] = round(100.0 * (1.0 - survival), 1)
+    return scores
+
+
 def compute_risk_score(
     indicators: Sequence[Indicator],
     provider_advisory_score: Optional[float] = None,
+    policy: Optional[SecurityPolicy] = None,
 ) -> float:
-    """Combine indicator weights via diminishing-returns noisy-OR fusion (0-100)."""
+    """Combine indicator weights via correlation-damped noisy-OR fusion (0-100)."""
+    active_policy = policy or SecurityPolicy()
+    highest_severity = Severity.LOW
     if not indicators:
         base_score = 0.0
     else:
         survival = 1.0
         detectors_triggered = set()
-        highest_severity = Severity.LOW
         severity_order = [Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL]
+        grouped_weights: Dict[Tuple[str, str], List[float]] = defaultdict(list)
 
         for ind in indicators:
             w = max(0.0, min(0.95, ind.weight))
-            survival *= 1.0 - w
+            group_key = (ind.category.value, ind.correlation_group or ind.category.value)
+            grouped_weights[group_key].append(w)
             detectors_triggered.add(ind.detector)
             if severity_order.index(ind.severity) > severity_order.index(highest_severity):
                 highest_severity = ind.severity
+
+        for weights in grouped_weights.values():
+            ordered = sorted(weights, reverse=True)
+            for idx, w in enumerate(ordered):
+                effective_w = w if idx == 0 else w * active_policy.correlation_damping
+                survival *= 1.0 - effective_w
 
         base_score = 100.0 * (1.0 - survival)
         if len(detectors_triggered) >= 2:
@@ -93,10 +130,10 @@ def compute_risk_score(
         base_score = max(base_score, _SEVERITY_FLOOR[highest_severity])
 
     # Optional ML provider advisory can raise awareness moderately,
-    # but deterministic critical indicators cannot be suppressed by an AI model.
+    # but deterministic critical/high rules can NEVER be suppressed by an AI model.
     if provider_advisory_score is not None:
         advisory_clamped = max(0.0, min(100.0, provider_advisory_score))
-        if base_score >= 55.0:
+        if highest_severity in {Severity.HIGH, Severity.CRITICAL} or base_score >= active_policy.high_threshold:
             base_score = max(base_score, 0.85 * base_score + 0.15 * advisory_clamped)
         else:
             base_score = 0.70 * base_score + 0.30 * advisory_clamped
@@ -104,15 +141,39 @@ def compute_risk_score(
     return round(min(100.0, max(0.0, base_score)), 1)
 
 
-def classify_risk_category(score: float) -> RiskCategory:
+def classify_risk_category(
+    score: float,
+    policy: Optional[SecurityPolicy] = None,
+) -> RiskCategory:
     """Map numeric heuristic score to RiskCategory (never 'safe')."""
-    if score >= 80.0:
+    active_policy = policy or SecurityPolicy()
+    if score >= active_policy.critical_threshold:
         return RiskCategory.CRITICAL
-    if score >= 55.0:
+    if score >= active_policy.high_threshold:
         return RiskCategory.HIGH
-    if score >= 25.0:
+    if score >= active_policy.moderate_threshold:
         return RiskCategory.MODERATE
     return RiskCategory.LOW
+
+
+def _detect_insufficient_information(
+    input_type: InputType,
+    raw_text: str,
+    target_url: Optional[str],
+    indicators: Sequence[Indicator],
+    detector_warnings: Sequence[str],
+) -> bool:
+    if indicators:
+        return False
+    compact_len = len("".join((raw_text or "").split()))
+    if input_type in {InputType.TEXT, InputType.AUDIO} and compact_len < 12:
+        return True
+    if input_type == InputType.COMBINED and compact_len < 12 and not (target_url or "").strip():
+        return True
+    if input_type in {InputType.IMAGE, InputType.QR} and compact_len == 0:
+        if any("ocr" in w.lower() or "unavailable" in w.lower() or "failed" in w.lower() for w in detector_warnings):
+            return True
+    return False
 
 
 def compute_uncertainty(
@@ -122,6 +183,8 @@ def compute_uncertainty(
     indicators: Sequence[Indicator],
     detector_warnings: Sequence[str],
     rule_only_mode: bool,
+    model_failures: Sequence[str] = (),
+    insufficient_information: bool = False,
 ) -> UncertaintyAssessment:
     """Estimate uncertainty level and list explicit reasons for transparency."""
     reasons: List[str] = []
@@ -133,17 +196,28 @@ def compute_uncertainty(
         )
         uncertainty_points += 1
 
+    if model_failures:
+        reasons.append(
+            f"Optional ML provider fallback triggered ({', '.join(model_failures)}); scored deterministically."
+        )
+        uncertainty_points += 2
+
     if detector_warnings:
         reasons.append("One or more detectors reported partial warnings during inspection.")
         uncertainty_points += 2
 
-    if input_type in {InputType.TEXT, InputType.COMBINED} and len(raw_text.strip()) < 35:
+    if insufficient_information:
+        reasons.append(
+            "Insufficient extractable signal or context to assess safety reliably; treat as unverified."
+        )
+        uncertainty_points += 3
+    elif input_type in {InputType.TEXT, InputType.COMBINED} and len(raw_text.strip()) < 35:
         reasons.append("Short text input provides limited context for behavioral analysis.")
         uncertainty_points += 1
 
     if raw_text and detect_non_latin_ratio(raw_text) > 0.35:
         reasons.append(
-            "Input contains substantial non-Latin script; MVP rule coverage outside English/Latin languages is limited."
+            "Input contains substantial non-Latin script; nuanced idioms outside loaded rules/models may carry higher uncertainty."
         )
         uncertainty_points += 2
 
@@ -214,7 +288,7 @@ def build_limitations(rule_only_mode: bool, analyzed_url: bool) -> List[str]:
         )
     if rule_only_mode:
         limitations.append(
-            "Milestone 1 MVP defaults to deterministic rules and structural URL checks without an active local LLM or neural classifier."
+            "Defaults to deterministic rules and structural URL checks without an active local LLM or neural classifier."
         )
     return limitations
 
@@ -226,6 +300,8 @@ def aggregate_detector_results(
     results: Sequence[DetectorResult],
     rule_only_mode: bool = True,
     provider_advisory_score: Optional[float] = None,
+    policy: Optional[SecurityPolicy] = None,
+    model_failures: Sequence[str] = (),
 ) -> Tuple[
     float,
     RiskCategory,
@@ -237,14 +313,18 @@ def aggregate_detector_results(
     List[str],
     List[str],
     str,
+    bool,
+    Dict[str, float],
 ]:
-    """Aggregate multiple DetectorResults into final scoring and explanations."""
+    """Aggregate multiple DetectorResults with evidence deduplication and correlation damping."""
+    active_policy = policy or SecurityPolicy()
     all_indicators: List[Indicator] = []
     all_evidence: List[EvidenceItem] = []
     all_warnings: List[str] = []
     detector_versions: Dict[str, str] = {}
 
     seen_indicator_keys = set()
+    seen_evidence_keys = set()
     for res in results:
         detector_versions[res.detector_name] = res.detector_version
         all_warnings.extend(res.warnings)
@@ -253,9 +333,12 @@ def aggregate_detector_results(
             if key not in seen_indicator_keys:
                 seen_indicator_keys.add(key)
                 all_indicators.append(ind)
-        all_evidence.extend(res.evidence)
+        for ev in res.evidence:
+            ev_key = (ev.detector, ev.indicator_id, " ".join(ev.snippet.split()).lower())
+            if ev_key not in seen_evidence_keys:
+                seen_evidence_keys.add(ev_key)
+                all_evidence.append(ev)
 
-    # Sort indicators highest severity/weight first for clear presentation
     severity_rank = {Severity.CRITICAL: 4, Severity.HIGH: 3, Severity.MEDIUM: 2, Severity.LOW: 1}
     all_indicators.sort(key=lambda i: (severity_rank[i.severity], i.weight), reverse=True)
 
@@ -264,8 +347,20 @@ def aggregate_detector_results(
         if ind.category not in scam_categories:
             scam_categories.append(ind.category)
 
-    risk_score = compute_risk_score(all_indicators, provider_advisory_score=provider_advisory_score)
-    risk_category = classify_risk_category(risk_score)
+    category_scores = compute_category_scores(all_indicators, policy=active_policy)
+    risk_score = compute_risk_score(
+        all_indicators,
+        provider_advisory_score=provider_advisory_score,
+        policy=active_policy,
+    )
+    risk_category = classify_risk_category(risk_score, policy=active_policy)
+    insufficient_info = _detect_insufficient_information(
+        input_type=input_type,
+        raw_text=raw_text,
+        target_url=target_url,
+        indicators=all_indicators,
+        detector_warnings=all_warnings,
+    )
     uncertainty = compute_uncertainty(
         input_type=input_type,
         raw_text=raw_text,
@@ -273,6 +368,8 @@ def aggregate_detector_results(
         indicators=all_indicators,
         detector_warnings=all_warnings,
         rule_only_mode=rule_only_mode,
+        model_failures=model_failures,
+        insufficient_information=insufficient_info,
     )
     recommended_actions = build_recommended_actions(risk_category, scam_categories, all_indicators)
     limitations = build_limitations(
@@ -280,7 +377,11 @@ def aggregate_detector_results(
         analyzed_url=bool(target_url) or any(i.detector == "offline_url_analyzer" for i in all_indicators),
     )
 
-    if not all_indicators:
+    if insufficient_info:
+        summary = (
+            "LOW risk index with INSUFFICIENT INFORMATION — too little extractable context to assess safety."
+        )
+    elif not all_indicators:
         summary = (
             "No specific scam indicators were detected by the current offline rules, "
             "but stay cautious with unexpected requests."
@@ -303,4 +404,6 @@ def aggregate_detector_results(
         recommended_actions,
         limitations,
         summary,
+        insufficient_info,
+        category_scores,
     )

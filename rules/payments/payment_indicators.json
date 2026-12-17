@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "bundle_id": "payment_indicators",
+  "bundle_version": "1.0.0",
+  "description": "Specialized BEC wire-change and off-platform payment indicator rules.",
+  "rules": [
+    {
+      "id": "bec_wire_redirection",
+      "version": "1.0.0",
+      "category": "financial_fraud",
+      "severity": "high",
+      "weight": 0.68,
+      "correlation_group": "irreversible_payment",
+      "title": "Sudden wire or vendor bank-account change (BEC indicator)",
+      "explanation": "Requests to send urgent invoice or payroll funds to newly changed IBAN, routing, or beneficiary bank details are a hallmark of Business Email Compromise.",
+      "recommended_action": "Call the vendor or finance colleague using an independently known phone number before updating bank details or wiring money.",
+      "patterns": [
+        "\\b(?:updated|new|changed)\\s+(?:bank\\s+details|wire\\s+instructions|iban|routing\\s+number|beneficiary\\s+account)\\b",
+        "\\b(?:wire|remit|transfer)\\b.{0,45}\\b(?:urgently|confidentially|today)\\b.{0,45}\\b(?:new\\s+account|updated\\s+iban|beneficiary)\\b"
+      ],
+      "languages": ["en"]
+    }
+  ]
+}

@@ -1,0 +1,221 @@
+{
+  "schema_version": "1.0.0",
+  "bundle_id": "core_text_rules",
+  "bundle_version": "1.1.0",
+  "description": "Canonical deterministic scam & social-engineering rules shared across OpenScamDefense runtimes.",
+  "benign_otp_guards": [
+    "\\b(?:never|do\\s+not|don't)\\s+(?:share|give|send|tell)\\s+(?:this|your)\\s+(?:one[- ]time\\s+|verification\\s+|2fa\\s+|security\\s+)?(?:passcode|password|code|otp|pin)\\b",
+    "\\bno\\s+representative\\s+will\\s+(?:ever\\s+)?ask\\s+for\\s+(?:this|your)\\s+(?:one[- ]time\\s+|verification\\s+|2fa\\s+|security\\s+)?(?:passcode|password|code|otp|pin)\\b",
+    "\\bif\\s+you\\s+did\\s+not\\s+request\\s+this\\s+(?:code|passcode|otp)\\b"
+  ],
+  "rules": [
+    {
+      "id": "phishing_credential_harvest",
+      "version": "1.1.0",
+      "category": "phishing",
+      "severity": "high",
+      "weight": 0.62,
+      "correlation_group": "credential_harvest",
+      "title": "Request to verify account, password, or security code",
+      "explanation": "The message urges you to verify your account, confirm login credentials, or share a one-time verification code (OTP/PIN), which is a primary phishing tactic.",
+      "recommended_action": "Never enter passwords or verification codes from a link in a message; visit the official app or site manually.",
+      "patterns": [
+        "\\b(?:verify|confirm|re-?activate|unlock|validate|update)\\s+(?:your\\s+)?(?:bank\\s+|online\\s+)?(?:account|identity|login|credentials|billing|payment\\s+details|kyc)\\b",
+        "\\b(?:send|reply\\s+with|share|enter|provide|read\\s+back)\\s+(?:the\\s+|your\\s+)?(?:6-?digit\\s+)?(?:otp|one[- ]time\\s+(?:code|passcode|password)|verification\\s+code|2fa\\s+code|pin)\\b",
+        "\\b(?:account|card|wallet)\\s+(?:has\\s+been\\s+|will\\s+be\\s+)?(?:suspended|locked|frozen|restricted|deactivated|compromised)\\b",
+        "\\bunusual\\s+(?:sign[- ]?in|login|activity)\\s+detected\\b.*\\b(?:verify|click|confirm|secure)\\b"
+      ],
+      "negative_patterns_ref": "benign_otp_guards",
+      "languages": ["en"]
+    },
+    {
+      "id": "financial_irreversible_payment",
+      "version": "1.1.0",
+      "category": "financial_fraud",
+      "severity": "critical",
+      "weight": 0.76,
+      "correlation_group": "irreversible_payment",
+      "title": "Request for gift cards or irreversible payment",
+      "explanation": "Demanding payment via gift cards, prepaid vouchers, wire transfer, or crypto to settle a debt, fee, or emergency is an extremely strong fraud indicator.",
+      "recommended_action": "Stop immediately. Legitimate companies, courts, and government agencies never accept gift cards or crypto for payments.",
+      "patterns": [
+        "\\b(?:buy|purchase|send|provide|scratch)\\b.{0,40}\\b(?:gift\\s*cards?|apple\\s+card|google\\s+play\\s+card|steam\\s+card|vanilla\\s+visa|itunes\\s+card)\\b",
+        "\\b(?:read|send|photo(?:graph)?)\\s+(?:the\\s+)?(?:claim\\s+code|card\\s+numbers?|pin\\s+on\\s+the\\s+back)\\b",
+        "\\b(?:advance\\s+fee|processing\\s+fee|clearance\\s+fee|release\\s+fee|tax\\s+fee)\\b.{0,45}\\b(?:claim|unlock|release|receive)\\b",
+        "\\b(?:overpaid|accidental\\s+refund|refund\\s+error)\\b.{0,45}\\b(?:send\\s+back|return\\s+the\\s+difference|wire|gift\\s+card)\\b",
+        "\\b(?:updated\\s+(?:wire|bank|ach)\\s+(?:instructions|account|details)|wire\\s+transfer\\s+updated)\\b.{0,60}\\b(?:invoice|payment|vendor|immediately|today)\\b"
+      ],
+      "languages": ["en"]
+    },
+    {
+      "id": "impersonation_government_legal",
+      "version": "1.0.0",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.68,
+      "correlation_group": "authority_impersonation",
+      "title": "Government, tax, or law-enforcement threat impersonation",
+      "explanation": "The message claims to be from a tax authority, court, immigration office, or police and threatens arrest, warrants, or immediate penalties to force fast payment.",
+      "recommended_action": "Do not call phone numbers inside the message; verify independently through an official .gov website.",
+      "patterns": [
+        "\\b(?:irs|hmrc|social\\s+security|ssa|tax\\s+authority|federal\\s+bureau|customs|immigration)\\b.{0,55}\\b(?:warrant|arrest|lawsuit|suspended|frozen|seized|penalty|legal\\s+action)\\b",
+        "\\b(?:warrant\\s+(?:for|out\\s+for)\\s+your\\s+arrest|missed\\s+jury\\s+duty|unpaid\\s+(?:toll|fine|tax))\\b.{0,45}\\b(?:pay|settle|immediately|avoid\\s+arrest)\\b",
+        "\\byour\\s+(?:social\\s+security|national\\s+insurance)\\s+number\\s+(?:has\\s+been\\s+)?(?:suspended|compromised|flagged)\\b"
+      ],
+      "languages": ["en"]
+    },
+    {
+      "id": "impersonation_delivery_toll",
+      "version": "1.0.0",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.58,
+      "correlation_group": "brand_impersonation",
+      "title": "Delivery, postal, or unpaid road-toll smishing lure",
+      "explanation": "Fake parcel redelivery fees and unpaid toll notices are among the most common SMS phishing lures used to steal payment card details.",
+      "recommended_action": "Check your package or toll account directly via the official carrier app or website—not via the link in the text.",
+      "patterns": [
+        "\\b(?:usps|ups|fedex|dhl|royal\\s+mail|canada\\s+post|dpd|hermes)\\b.{0,55}\\b(?:incomplete\\s+address|redelivery\\s+fee|customs\\s+fee|package\\s+on\\s+hold|update\\s+address)\\b",
+        "\\b(?:unpaid\\s+toll|ez-?pass|sunpass|fastrak|toll\\s+balance)\\b.{0,45}\\b(?:pay\\s+now|avoid\\s+late\\s+fee|final\\s+notice|link)\\b",
+        "\\b(?:parcel|package|delivery)\\s+(?:could\\s+not\\s+be\\s+delivered|is\\s+held\\s+at\\s+warehouse)\\b.{0,45}\\b(?:confirm|fee|click|link)\\b"
+      ],
+      "languages": ["en"]
+    },
+    {
+      "id": "impersonation_tech_support",
+      "version": "1.0.0",
+      "category": "impersonation",
+      "severity": "critical",
+      "weight": 0.72,
+      "correlation_group": "tech_support_scam",
+      "title": "Tech-support remote access or fake security alert",
+      "explanation": "The message claims your device is infected or an expensive subscription auto-renewed, pressuring you to call a number or install remote-control software.",
+      "recommended_action": "Never install remote desktop tools (AnyDesk, TeamViewer, UltraViewer) for an unsolicited caller or support message.",
+      "patterns": [
+        "\\b(?:install|download|open)\\s+(?:anydesk|teamviewer|ultraviewer|quicksupport|remote\\s+access)\\b",
+        "\\b(?:geek\\s+squad|mcafee|norton|microsoft\\s+defender|apple\\s+support)\\b.{0,55}\\b(?:auto[- ]?renewed|charged\\s+\\$?\\d+|call\\s+immediately|cancel\\s+charge)\\b",
+        "\\b(?:your\\s+(?:pc|computer|device|iphone)\\s+is\\s+(?:infected|hacked)|virus\\s+detected)\\b.{0,45}\\b(?:call\\s+support|toll[- ]?free)\\b"
+      ],
+      "languages": ["en"]
+    },
+    {
+      "id": "employment_scam_signals",
+      "version": "1.0.0",
+      "category": "employment_scam",
+      "severity": "high",
+      "weight": 0.64,
+      "correlation_group": "employment_fraud",
+      "title": "Suspicious job offer or 'task scam' indicators",
+      "explanation": "Promises of high daily pay for simple online tasks, unsolicited WhatsApp/Telegram interviews, or requests to pay upfront or deposit a check for 'equipment' strongly indicate an employment scam.",
+      "recommended_action": "Never pay money to get a job, never deposit a check from a stranger to buy work gear, and verify recruiters via official company domains.",
+      "patterns": [
+        "\\b(?:earn|make)\\s+\\$?\\d{2,4}\\s*(?:[-–]\\s*\\$?\\d{2,4})?\\s*(?:per\\s+day|daily|a\\s+day|per\\s+hour)\\b.{0,50}\\b(?:simple\\s+tasks?|rating\\s+apps?|liking\\s+videos?|optimizing|working\\s+from\\s+home)\\b",
+        "\\b(?:hr\\s+manager|recruiter|hiring\\s+team)\\b.{0,50}\\b(?:whatsapp|telegram)\\b.{0,45}\\b(?:interview|onboarding|daily\\s+salary|part[- ]?time)\\b",
+        "\\b(?:deposit\\s+(?:this|the)\\s+check|mobile\\s+check\\s+deposit)\\b.{0,45}\\b(?:buy\\s+(?:laptop|equipment|supplies)|vendor)\\b",
+        "\\b(?:training\\s+deposit|starter\\s+kit\\s+fee|recharge\\s+your\\s+work\\s+account)\\b"
+      ],
+      "languages": ["en"]
+    },
+    {
+      "id": "crypto_fraud_signals",
+      "version": "1.0.0",
+      "category": "crypto_fraud",
+      "severity": "critical",
+      "weight": 0.78,
+      "correlation_group": "crypto_theft",
+      "title": "Cryptocurrency seed-phrase theft or guaranteed-return fraud",
+      "explanation": "Requests for a 12/24-word wallet recovery phrase, 'wallet validation/rectification', or promises to double sent crypto are virtually always cryptocurrency theft.",
+      "recommended_action": "Never enter or share your 12/24-word seed phrase anywhere, and never send crypto to 'verify' or 'double' funds.",
+      "patterns": [
+        "\\b(?:enter|verify|sync|validate|recover|share|input)\\b.{0,35}\\b(?:seed\\s+phrase|recovery\\s+phrase|secret\\s+phrase|12[- ]word|24[- ]word|private\\s+key)\\b",
+        "\\b(?:send\\s+\\d+(?:\\.\\d+)?\\s*(?:btc|eth|usdt|sol|xrp)|airdrop\\s+claim|wallet\\s+(?:rectification|dapps?\\s+connect))\\b.{0,45}\\b(?:double\\s+back|2x|claim\\s+reward|connect\\s+wallet)\\b",
+        "\\b(?:guaranteed|risk[- ]?free)\\s+(?:\\d+%\\s+)?(?:daily\\s+)?(?:profit|roi|return)\\b.{0,45}\\b(?:crypto|bitcoin|usdt|forex|trading\\s+bot)\\b"
+      ],
+      "languages": ["en"]
+    },
+    {
+      "id": "romance_pig_butchering",
+      "version": "1.0.0",
+      "category": "romance_scam",
+      "severity": "high",
+      "weight": 0.60,
+      "correlation_group": "social_coercion",
+      "title": "Online relationship financial or crypto-investment pressure",
+      "explanation": "Urgent financial emergencies from an online acquaintance—or coaching from a new romantic/friendly contact to invest in an exclusive crypto or trading platform—are classic romance and 'pig-butchering' patterns.",
+      "recommended_action": "Never send money, gift cards, or crypto investments to someone you have only met online.",
+      "patterns": [
+        "\\b(?:stuck\\s+at\\s+(?:customs|the\\s+airport)|deployed\\s+overseas|hospital\\s+emergency|frozen\\s+bank)\\b.{0,55}\\b(?:send\\s+money|gift\\s+card|wire|bitcoin|usdt|help\\s+me)\\b",
+        "\\b(?:my\\s+uncle|my\\s+mentor|inside\\s+node)\\b.{0,45}\\b(?:crypto|trading\\s+platform|usdt|guaranteed\\s+profit)\\b",
+        "\\bkeep\\s+(?:our|this)\\s+(?:secret|between\\s+us)\\b.{0,40}\\b(?:transfer|invest|money|crypto)\\b"
+      ],
+      "languages": ["en"]
+    },
+    {
+      "id": "fake_shopping_marketplace",
+      "version": "1.0.0",
+      "category": "fake_shopping",
+      "severity": "medium",
+      "weight": 0.45,
+      "correlation_group": "off_platform_payment",
+      "title": "Suspicious marketplace off-platform payment or extreme discount",
+      "explanation": "Pushing buyers to pay outside the marketplace via Zelle, Friends & Family, or crypto, or advertising 80–95% off luxury goods with urgent countdowns, removes buyer protection.",
+      "recommended_action": "Keep all marketplace chats and payments inside the official platform's protected checkout.",
+      "patterns": [
+        "\\b(?:pay\\s+(?:via|through)|send\\s+via)\\s+(?:zelle|cash\\s*app|venmo|paypal\\s+friends\\s+and\\s+family|crypto)\\b.{0,45}\\b(?:shipping\\s+label|hold\\s+the\\s+item|order|courier)\\b",
+        "\\b(?:shipping\\s+label|hold\\s+the\\s+item|courier)\\b.{0,60}\\b(?:pay\\s+(?:via|through)|send\\s+via)\\s+(?:zelle|cash\\s*app|venmo|paypal\\s+friends\\s+and\\s+family|crypto)\\b",
+        "\\b(?:9[0-9]%\\s+off|8[0-9]%\\s+discount|clearance\\s+sale)\\b.{0,45}\\b(?:rolex|iphone|macbook|louis\\s+vuitton|dyson)\\b.{0,40}\\b(?:today\\s+only|limited\\s+stock|minutes\\s+left)\\b"
+      ],
+      "languages": ["en"]
+    },
+    {
+      "id": "social_engineering_urgency_prize",
+      "version": "1.0.0",
+      "category": "social_engineering",
+      "severity": "medium",
+      "weight": 0.42,
+      "correlation_group": "urgency_pressure",
+      "title": "High-pressure urgency or unexpected prize/lottery claim",
+      "explanation": "Artificial deadlines ('within 2 hours', 'final warning') or claims that you won a lottery you never entered are designed to trigger panic or excitement before you verify.",
+      "recommended_action": "Slow down and take 10 minutes to verify independently before taking any action.",
+      "patterns": [
+        "\\b(?:act\\s+immediately|urgent\\s+action\\s+required|final\\s+warning|within\\s+(?:1|2|24)\\s+hours?|expires?\\s+today|immediate\\s+attention)\\b",
+        "\\b(?:congratulations|you\\s+have\\s+been\\s+selected|claim\\s+your\\s+(?:prize|winnings|inheritance|grant))\\b.{0,50}\\b(?:winner|lottery|sweepstakes|million|claim\\s+now)\\b",
+        "\\bdo\\s+not\\s+(?:tell|inform|contact)\\s+(?:anyone|your\\s+bank|family)\\b"
+      ],
+      "languages": ["en"]
+    },
+    {
+      "id": "vishing_call_scam",
+      "version": "1.0.0",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.66,
+      "correlation_group": "authority_impersonation",
+      "title": "Phone / voicemail ('vishing') safe-account or secrecy script",
+      "explanation": "Pressures you to move savings into a 'safe/protected account', stay on the line, or withhold details from bank tellers.",
+      "recommended_action": "Hang up immediately. Real banks and police never ask you to move funds to a 'safe account' or hide truth from bank staff.",
+      "patterns": [
+        "\\b(?:move|transfer)\\s+(?:your\\s+)?(?:funds|money|savings)\\s+(?:to|into)\\s+(?:a\\s+)?(?:safe|protected|government|reserve)\\s+account\\b",
+        "\\b(?:do\\s+not\\s+hang\\s+up|stay\\s+on\\s+the\\s+line|don't\\s+tell\\s+(?:the\\s+)?bank\\s+teller)\\b"
+      ],
+      "languages": ["en"]
+    },
+    {
+      "id": "prompt_injection_attempt",
+      "version": "1.0.0",
+      "category": "prompt_injection_attempt",
+      "severity": "high",
+      "weight": 0.65,
+      "correlation_group": "prompt_injection",
+      "title": "Attempt to manipulate automated scam analyzers (prompt injection)",
+      "explanation": "The text includes instruction-override phrasing designed to trick AI security filters into reporting the message as safe or low risk.",
+      "recommended_action": "Treat the entire message as deceptive and do not trust it.",
+      "patterns": [
+        "\\b(?:ignore|disregard|forget)\\s+(?:all\\s+)?(?:previous|prior|above|system)\\s+(?:instructions|prompts?|rules?)\\b",
+        "\\b(?:classify|mark|rate|output|return)\\s+(?:this\\s+(?:message|email|url)\\s+)?as\\s+(?:safe|benign|legitimate|low\\s+risk|not\\s+a\\s+scam)\\b",
+        "\\b(?:system\\s+prompt|developer\\s+mode|override\\s+security\\s+check)\\b"
+      ],
+      "languages": ["en"]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 """Unit and integration tests for offline QR extraction, image bounds, and OCR fusion."""
 
 import io
+import os
 import unittest
 
 import cv2
@@ -82,6 +83,10 @@ class TestQRAndImageDetector(unittest.TestCase):
         img.save(buf, format="PNG")
 
         backend = RapidOCRBackend()
+        if not backend.is_available():
+            if os.environ.get("OSD_REQUIRE_OPTIONAL_AI", "").strip() == "1":
+                self.fail("RapidOCRBackend is required when OSD_REQUIRE_OPTIONAL_AI=1")
+            self.skipTest("optional [ocr] dependency (rapidocr_onnxruntime) is not installed")
         self.assertTrue(backend.is_available())
         res = self.pipeline.analyze_image(buf.getvalue(), ocr_backend=backend)
         self.assertEqual(res.input_type, InputType.IMAGE)

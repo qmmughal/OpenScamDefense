@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "bundle_id": "multilingual_cues",
+  "bundle_version": "1.1.0",
+  "description": "Multilingual scam & phishing rule definitions covering 14 languages.",
+  "rules": [
+    {
+      "id": "multilingual_scam_cues",
+      "version": "1.1.0",
+      "category": "phishing",
+      "severity": "high",
+      "weight": 0.58,
+      "correlation_group": "credential_harvest",
+      "title": "Non-English phishing or urgent account/parcel scam phrasing",
+      "explanation": "Matched high-risk scam phrasing in Spanish, French, German, Portuguese, Arabic, Urdu, Hindi, Indonesian, Russian, Chinese, Japanese, Turkish, or Vietnamese requesting urgent verification, fees, or OTP codes.",
+      "recommended_action": "Do not open links or share verification codes; contact the organization through an official channel.",
+      "languages": ["es", "fr", "de", "pt", "ar", "ur", "hi", "id", "ru", "zh", "ja", "tr", "vi"],
+      "patterns": [
+        "\\b(?:su\\s+cuenta\\s+(?:ha\\s+sido\\s+)?(?:suspendida|bloqueada)|verifique\\s+su\\s+identidad|paquete\\s+retenido|pago\\s+de\\s+aduana)\\b",
+        "\\b(?:votre\\s+compte\\s+(?:est\\s+)?(?:suspendu|bloqu[ée])|colis\\s+en\\s+attente|mettre\\s+[àa]\\s+jour\\s+vos\\s+informations)\\b",
+        "\\b(?:ihr\\s+konto\\s+(?:wurde\\s+)?(?:gesperrt|eingeschr[äa]nkt)|paket\\s+(?:konnte\\s+nicht|wartet)|identit[äa]t\\s+best[äa]tigen)\\b",
+        "\\b(?:sua\\s+conta\\s+(?:foi\\s+)?(?:suspensa|bloqueada)|taxa\\s+(?:de\\s+)?alf[âa]ndega|envie\\s+(?:o\\s+)?c[óo]digo\\s+pix|atualize\\s+seus\\s+dados)\\b",
+        "\\b(?:akun\\s+anda\\s+(?:telah\\s+)?(?:diblokir|ditangguhkan)|verifikasi\\s+identitas|kirim\\s+kode\\s+otp|pajak\\s+hadiah)\\b",
+        "\\b(?:aapka\\s+(?:account|bank)\\s+(?:band|block)|jeeto|inaam\\s+nikla|otp\\s+batao|bisp\\s+imdad|kyc\\s+update\\s+karo)\\b",
+        "(?:تم\\s+تجميد\\s+حسابك|تم\\s+إيقاف\\s+حسابك|تحديث\\s+بياناتك\\s+البنكية|رمز\\s+التحقق\\s+فوراً|شحنتك\\s+محتجزة)",
+        "(?:آپ\\s+کا\\s+اکاؤنٹ\\s+بند|انعام\\s+نکلا\\s+ہے|او\\s+ٹی\\s+پی\\s+بتائیں|بینک\\s+تصدیق)",
+        "(?:आपका\\s+खाता\\s+बंद|केवाईसी\\s+अपडेट|ओटीपी\\s+बताएं|लॉटरी\\s+जीती)",
+        "(?:ваш\\s+сч[её]т\\s+заблокирован|подтвердите\\s+личность|сообщите\\s+код\\s+из\\s+смс|безопасный\\s+сч[её]т)",
+        "(?:您的(?:银行)?账户已被(?:冻结|停用|限制)|请立即验证身份|告知验证码|快递异常(?:需|请)点击|安全账户转账)",
+        "(?:アカウントが(?:停止|凍結|制限)されました|本人確認が必要|認証コード(?:を|の)入力|不在(?:のため|荷物)|お支払い方法の更新)",
+        "(?:hesab[ıi]n[ıi]z\\s+(?:ask[ıi]ya\\s+al[ıi]nd[ıi]|bloke\\s+edildi)|kimli[ğg]inizi\\s+do[ğg]rulay[ıi]n|kargo\\s+[üu]creti|do[ğg]rulama\\s+kodunu\\s+payla[şs]|kart\\s+bilgilerinizi\\s+güncelleyin)",
+        "(?:tài\\s+khoản\\s+(?:của\\s+bạn\\s+)?(?:bị\\s+khóa|tạm\\s+ngưng)|xác\\s+minh\\s+danh\\s+tính|gửi\\s+mã\\s+otp|phí\\s+giao\\s+hàng|chuyển\\s+tiền\\s+khẩn\\s+cấp)"
+      ]
+    }
+  ]
+}

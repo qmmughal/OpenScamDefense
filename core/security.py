@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 import re
 import unicodedata
+from pathlib import Path
 from typing import Dict, List
 from urllib.parse import urlparse
 
@@ -27,8 +28,52 @@ _URL_CANDIDATE_RE = re.compile(
 )
 
 
+# Matches strict generated analysis identifiers (e.g., osd_0123456789abcdef)
+_ANALYSIS_ID_RE = re.compile(r"^osd_[0-9a-f]{16}$")
+
+# Detects nested quantifiers prone to catastrophic regex backtracking (ReDoS)
+_REDOS_NESTED_QUANTIFIER_RE = re.compile(
+    r"\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)\s*[+*{]"
+)
+
+
 class InputValidationError(ValueError):
     """Raised when user input violates strict security size or format bounds."""
+
+
+def validate_analysis_id(analysis_id: str) -> str:
+    """Validate analysis_id strictly to prevent header injection or path traversal."""
+    cleaned = (analysis_id or "").strip()
+    if not _ANALYSIS_ID_RE.fullmatch(cleaned):
+        raise InputValidationError("Invalid analysis_id format.")
+    return cleaned
+
+
+def safe_resolve_under_root(base_dir: Path, relative_path: str) -> Path:
+    """Resolve relative_path safely inside base_dir, rejecting path traversal and symlinks escaping root."""
+    if not relative_path or "\x00" in relative_path:
+        raise InputValidationError("Invalid relative file path.")
+    root = base_dir.resolve()
+    candidate = (root / relative_path).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError as exc:
+        raise InputValidationError("Path escapes allowed workspace directory.") from exc
+    return candidate
+
+
+def validate_regex_safety(pattern: str, max_length: int = 1_000) -> None:
+    """Reject overly long or nested-quantifier regex patterns vulnerable to ReDoS."""
+    if not isinstance(pattern, str) or not pattern:
+        raise InputValidationError("Regex pattern must be a non-empty string.")
+    if len(pattern) > max_length:
+        raise InputValidationError(f"Regex pattern exceeds max length ({max_length}).")
+    if _REDOS_NESTED_QUANTIFIER_RE.search(pattern):
+        raise InputValidationError("Rejected regex pattern containing nested quantifiers (ReDoS risk).")
+    try:
+        re.compile(pattern)
+    except re.error as exc:
+        raise InputValidationError(f"Invalid regular expression: {exc}") from exc
 
 
 def sanitize_text(raw_text: str) -> str:

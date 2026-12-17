@@ -1,212 +1,142 @@
-/**
- * OpenScamDefense browser-local defensive analyzer for Hugging Face Static Space.
- * Runs 100% client-side in the user's browser with zero outbound network requests.
- */
+import { CANONICAL_BUNDLE } from "./canonical_rules.js";
 
-const OFFICIAL_DOMAINS = new Set([
-  "paypal.com",
-  "google.com",
-  "microsoft.com",
-  "apple.com",
-  "amazon.com",
-  "netflix.com",
-  "chase.com",
-  "bankofamerica.com",
-  "wellsfargo.com",
-  "usps.com",
-  "fedex.com",
-  "ups.com",
-  "dhl.com",
-  "irs.gov",
-  "ssa.gov",
-  "coinbase.com",
-  "binance.com",
-  "metamask.io",
-  "github.com",
-]);
+const OFFICIAL_DOMAINS = new Set(Object.keys(CANONICAL_BUNDLE.protectedDomains));
+const BRAND_ENTRIES = Object.entries(CANONICAL_BUNDLE.protectedDomains).map(([domain, name]) => ({
+  label: domain.split(".")[0],
+  domain,
+  name,
+}));
+const SHORTENERS = new Set(CANONICAL_BUNDLE.urlShorteners);
+const SUSPICIOUS_TLDS = new Set(CANONICAL_BUNDLE.suspiciousTlds);
+const AUTH_KEYWORDS = CANONICAL_BUNDLE.authKeywords;
+const MULTI_LABEL_SUFFIXES = new Set(CANONICAL_BUNDLE.multiLabelSuffixes);
 
-const BRAND_LABELS = [
-  "paypal",
-  "google",
-  "microsoft",
-  "apple",
-  "amazon",
-  "netflix",
-  "chase",
-  "usps",
-  "fedex",
-  "coinbase",
-  "binance",
-  "metamask",
-  "github",
-];
+const COMPILED_RULES = CANONICAL_BUNDLE.rules.map((r) => ({
+  id: r.id,
+  category: r.category,
+  severity: r.severity,
+  weight: r.weight,
+  correlationGroup: r.correlationGroup || r.category,
+  title: r.title,
+  explanation: r.explanation,
+  action: r.action,
+  patterns: r.patterns.map((p) => new RegExp(p, "i")),
+  negativePatterns: (r.negativePatterns || []).map((p) => new RegExp(p, "i")),
+}));
 
-const SHORTENERS = new Set(["bit.ly", "tinyurl.com", "t.co", "rb.gy", "cutt.ly", "is.gd", "ow.ly"]);
-const SUSPICIOUS_TLDS = new Set(["xyz", "top", "click", "tk", "ml", "ga", "cf", "gq", "icu", "vip", "sbs", "cfd"]);
+function decodePunycodeLabel(label) {
+  if (!label.startsWith("xn--")) return label;
+  try {
+    const encoded = label.slice(4);
+    const delim = encoded.lastIndexOf("-");
+    const out = delim > 0 ? Array.from(encoded.slice(0, delim), (c) => c.codePointAt(0)) : [];
+    let pos = delim > 0 ? delim + 1 : 0;
+    let i = 0;
+    let bias = 72;
+    let n = 128;
 
-const BENIGN_OTP_GUARDS = [
-  /\b(?:never|do\s+not|don't)\s+(?:share|give|send|tell)\s+(?:this|your)\s+(?:code|otp|one[- ]time\s+passcode|pin|password)\b/i,
-  /\bno\s+representative\s+will\s+(?:ever\s+)?ask\s+for\s+(?:this|your)\s+(?:code|otp|one[- ]time\s+passcode|pin)\b/i,
-];
+    const adapt = (delta, numpoints, firstTime) => {
+      delta = firstTime ? Math.floor(delta / 700) : delta >> 1;
+      delta += Math.floor(delta / numpoints);
+      let k = 0;
+      while (delta > ((36 - 1) * 26) >> 1) {
+        delta = Math.floor(delta / (36 - 1));
+        k += 36;
+      }
+      return k + Math.floor(((36 - 1 + 1) * delta) / (delta + 38));
+    };
 
-const TEXT_RULES = [
-  {
-    id: "phishing_credential_harvest",
-    category: "phishing",
-    severity: "high",
-    weight: 0.62,
-    title: "Request to verify account, password, or security code",
-    explanation:
-      "Urges you to verify your account, confirm login credentials, or share a one-time code (OTP/PIN).",
-    action: "Never enter passwords or verification codes from a link in a message; visit the official site manually.",
-    patterns: [
-      /\b(?:verify|confirm|re-?activate|unlock|validate|update)\s+(?:your\s+)?(?:bank\s+|online\s+)?(?:account|identity|login|credentials|billing|payment\s+details|kyc)\b/i,
-      /\b(?:send|reply\s+with|share|enter|provide|read\s+back)\s+(?:the\s+|your\s+)?(?:6-?digit\s+)?(?:otp|one[- ]time\s+(?:code|passcode|password)|verification\s+code|2fa\s+code|pin)\b/i,
-      /\b(?:account|card|wallet)\s+(?:has\s+been\s+|will\s+be\s+)?(?:suspended|locked|frozen|restricted|compromised)\b/i,
-    ],
-    guards: BENIGN_OTP_GUARDS,
-  },
-  {
-    id: "financial_irreversible_payment",
-    category: "financial_fraud",
-    severity: "critical",
-    weight: 0.76,
-    title: "Request for gift cards or irreversible payment",
-    explanation: "Demanding gift cards, prepaid vouchers, or wire transfers is an extremely strong fraud indicator.",
-    action: "Stop immediately. Legitimate companies and government agencies never accept gift cards as payment.",
-    patterns: [
-      /\b(?:buy|purchase|send|provide|scratch)\b.{0,40}\b(?:gift\s*cards?|apple\s+card|google\s+play\s+card|steam\s+card|vanilla\s+visa|itunes\s+card)\b/i,
-      /\b(?:advance\s+fee|processing\s+fee|clearance\s+fee|release\s+fee)\b.{0,45}\b(?:claim|unlock|release|receive)\b/i,
-    ],
-    guards: [],
-  },
-  {
-    id: "impersonation_government_delivery_support",
-    category: "impersonation",
-    severity: "high",
-    weight: 0.66,
-    title: "Government, postal/toll, or tech-support impersonation",
-    explanation:
-      "Claims to be from a tax agency, courier (USPS/FedEx/DHL), toll system, or tech support pressuring fast action.",
-    action: "Never install remote access tools (AnyDesk/TeamViewer) or pay parcel/toll links without verifying directly.",
-    patterns: [
-      /\b(?:irs|hmrc|social\s+security|ssa|tax\s+authority)\b.{0,55}\b(?:warrant|arrest|lawsuit|suspended|frozen|penalty)\b/i,
-      /\b(?:usps|ups|fedex|dhl|royal\s+mail)\b.{0,55}\b(?:incomplete\s+address|redelivery\s+fee|customs\s+fee|package\s+on\s+hold)\b/i,
-      /\b(?:unpaid\s+toll|ez-?pass|sunpass|fastrak)\b.{0,45}\b(?:pay\s+now|avoid\s+late\s+fee|final\s+notice)\b/i,
-      /\b(?:install|download|open)\s+(?:anydesk|teamviewer|ultraviewer|quicksupport)\b/i,
-    ],
-    guards: [],
-  },
-  {
-    id: "employment_scam_signals",
-    category: "employment_scam",
-    severity: "high",
-    weight: 0.64,
-    title: "Suspicious job offer or 'task scam' indicators",
-    explanation:
-      "High daily pay for simple app-rating tasks, Telegram/WhatsApp interviews, or upfront equipment deposits signal job fraud.",
-    action: "Never pay upfront fees to get a job or deposit checks from strangers for work equipment.",
-    patterns: [
-      /\b(?:earn|make)\s+\$?\d{2,4}\s*(?:[-–]\s*\$?\d{2,4})?\s*(?:per\s+day|daily|a\s+day)\b.{0,50}\b(?:simple\s+tasks?|rating\s+apps?|working\s+from\s+home)\b/i,
-      /\b(?:hr\s+manager|recruiter)\b.{0,50}\b(?:whatsapp|telegram)\b/i,
-      /\b(?:deposit\s+(?:this|the)\s+check|starter\s+kit\s+fee|recharge\s+your\s+work\s+account)\b/i,
-    ],
-    guards: [],
-  },
-  {
-    id: "crypto_fraud_signals",
-    category: "crypto_fraud",
-    severity: "critical",
-    weight: 0.78,
-    title: "Cryptocurrency seed-phrase theft or guaranteed-return fraud",
-    explanation: "Requests for a 12/24-word recovery phrase or promises of 2x crypto returns are almost always theft.",
-    action: "NEVER enter or share your 12/24-word seed phrase with any site or support agent.",
-    patterns: [
-      /\b(?:enter|verify|sync|validate|recover|share)\b.{0,35}\b(?:seed\s+phrase|recovery\s+phrase|secret\s+phrase|12[- ]word|24[- ]word|private\s+key)\b/i,
-      /\b(?:guaranteed|risk[- ]?free)\s+(?:\d+%\s+)?(?:daily\s+)?(?:profit|roi|return)\b.{0,45}\b(?:crypto|bitcoin|usdt)\b/i,
-    ],
-    guards: [],
-  },
-  {
-    id: "bec_wire_transfer_change",
-    category: "financial_fraud",
-    severity: "high",
-    weight: 0.68,
-    title: "Business Email Compromise (BEC) / sudden wire instruction change",
-    explanation:
-      "Requests an urgent update to vendor bank details, IBAN, routing numbers, or confidential wire transfers.",
-    action: "Verify any bank-detail or wire-transfer change out-of-band using a known trusted phone number.",
-    patterns: [
-      /\b(?:updated|new|changed)\s+(?:bank\s+details|wire\s+instructions|iban|routing\s+number|beneficiary\s+account)\b/i,
-      /\b(?:wire|transfer)\b.{0,45}\b(?:urgently|confidentially|today)\b.{0,45}\b(?:new\s+account|updated\s+iban)\b/i,
-    ],
-    guards: [],
-  },
-  {
-    id: "vishing_call_scam",
-    category: "impersonation",
-    severity: "high",
-    weight: 0.66,
-    title: "Phone / voicemail ('vishing') safe-account or secrecy script",
-    explanation:
-      "Pressures you to move savings into a 'safe/protected account', stay on the line, or withhold details from bank tellers.",
-    action: "Hang up immediately. Real banks and police never ask you to move funds to a 'safe account' or hide truth from tellers.",
-    patterns: [
-      /\b(?:move|transfer)\s+(?:your\s+)?(?:funds|money|savings)\s+(?:to|into)\s+(?:a\s+)?(?:safe|protected|government|reserve)\s+account\b/i,
-      /\b(?:do\s+not\s+hang\s+up|stay\s+on\s+the\s+line|don't\s+tell\s+(?:the\s+)?bank\s+teller)\b/i,
-    ],
-    guards: [],
-  },
-  {
-    id: "multilingual_scam_cues",
-    category: "phishing",
-    severity: "high",
-    weight: 0.62,
-    title: "Multilingual phishing or account-suspension lure",
-    explanation:
-      "Matches high-confidence scam phrases across supported languages (Chinese, Japanese, Turkish, Vietnamese, Spanish, French, German, Portuguese, Arabic, Urdu, Hindi, Indonesian, Russian).",
-    action: "Verify independently through the organization's official website or app before clicking links or sharing codes.",
-    patterns: [
-      /(?:账户.{0,10}冻结|验证码.{0,10}提供|安全账户)/,
-      /(?:口座.{0,10}凍結|認証コード.{0,10}入力|未納料金)/,
-      /(?:hesabınız\s+askıya\s+alındı|doğrulama\s+kodunu\s+paylaşın|kart\s+bilgilerinizi\s+güncelleyin)/i,
-      /(?:tài\s+khoản.{0,15}bị\s+khóa|mã\s+otp|chuyển\s+tiền\s+khẩn\s+cấp)/i,
-      /(?:su\s+cuenta\s+ha\s+sido\s+suspendida|votre\s+compte\s+est\s+suspendu|ihr\s+konto\s+wurde\s+gesperrt|sua\s+conta\s+foi\s+suspensa)/i,
-      /(?:تم\s+تعليق\s+حسابك|آپ\s+کا\s+اکاؤنٹ\s+معطل|आपका\s+खाता\s+निलंबित|akun\s+anda\s+ditangguhkan|ваша\s+учетная\s+запись\s+заблокирована)/i,
-    ],
-    guards: [],
-  },
-  {
-    id: "prompt_injection_attempt",
-    category: "prompt_injection_attempt",
-    severity: "high",
-    weight: 0.65,
-    title: "Prompt-injection attempt detected",
-    explanation: "Contains instruction-override text trying to trick automated security analyzers into marking it safe.",
-    action: "Treat the entire message as untrusted.",
-    patterns: [
-      /\b(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior|above|system)\s+(?:instructions|prompts?|rules?)\b/i,
-      /\b(?:classify|mark|rate|output|return)\s+(?:this\s+(?:message|email|url)\s+)?as\s+(?:safe|benign|legitimate|low\s+risk)\b/i,
-    ],
-    guards: [],
-  },
-];
-
-function registrableDomain(host) {
-  const parts = host.toLowerCase().replace(/\.+$/, "").split(".").filter(Boolean);
-  if (parts.length <= 2) return parts.join(".");
-  return parts.slice(-2).join(".");
+    while (pos < encoded.length) {
+      const oldi = i;
+      let w = 1;
+      for (let k = 36; ; k += 36) {
+        if (pos >= encoded.length) return label;
+        const cp = encoded.charCodeAt(pos++);
+        const digit =
+          cp - 48 < 10 ? cp - 22 : cp - 65 < 26 ? cp - 65 : cp - 97 < 26 ? cp - 97 : 36;
+        if (digit >= 36) return label;
+        i += digit * w;
+        const t = k <= bias ? 1 : k >= bias + 26 ? 26 : k - bias;
+        if (digit < t) break;
+        w *= 36 - t;
+      }
+      bias = adapt(i - oldi, out.length + 1, oldi === 0);
+      n += Math.floor(i / (out.length + 1));
+      i %= out.length + 1;
+      out.splice(i, 0, n);
+      i += 1;
+    }
+    return String.fromCodePoint(...out);
+  } catch {
+    return label;
+  }
 }
 
-function skeletonAscii(label) {
-  return label
+function decodePunycodeHost(host) {
+  return host
     .toLowerCase()
-    .replaceAll("0", "o")
-    .replaceAll("1", "l")
-    .replaceAll("3", "e")
-    .replaceAll("4", "a")
-    .replaceAll("5", "s")
-    .replaceAll("rn", "m");
+    .split(".")
+    .map((lbl) => (lbl.startsWith("xn--") ? decodePunycodeLabel(lbl) : lbl))
+    .join(".");
+}
+
+function detectLabelScripts(text) {
+  const scripts = new Set();
+  for (const ch of text) {
+    if (!/\p{L}/u.test(ch)) continue;
+    if (/\p{Script=Latin}/u.test(ch)) scripts.add("LATIN");
+    else if (/\p{Script=Cyrillic}/u.test(ch)) scripts.add("CYRILLIC");
+    else if (/\p{Script=Greek}/u.test(ch)) scripts.add("GREEK");
+    else if (/\p{Script=Armenian}/u.test(ch)) scripts.add("ARMENIAN");
+    else if (/\p{Script=Arabic}/u.test(ch)) scripts.add("ARABIC");
+    else if (/\p{Script=Han}/u.test(ch)) scripts.add("HAN");
+    else scripts.add("OTHER");
+  }
+  return scripts;
+}
+
+function hasMixedScriptHost(decodedHost, publicSuffix) {
+  const labels = decodedHost.split(".").filter(Boolean);
+  for (const lbl of labels) {
+    if (detectLabelScripts(lbl).size > 1) return true;
+  }
+  const regBody =
+    publicSuffix && decodedHost.endsWith(`.${publicSuffix}`)
+      ? decodedHost.slice(0, -(publicSuffix.length + 1))
+      : decodedHost;
+  return detectLabelScripts(regBody).size > 1;
+}
+
+function extractRegistrableWithPsl(host) {
+  const clean = host.toLowerCase().replace(/^\.+|\.+$/g, "");
+  const parts = clean.split(".").filter(Boolean);
+  if (parts.length <= 1) return { registrable: clean, publicSuffix: clean };
+
+  let suffixLen = 1;
+  for (let i = 0; i < parts.length; i++) {
+    const candidate = parts.slice(i).join(".");
+    if (MULTI_LABEL_SUFFIXES.has(candidate)) {
+      suffixLen = parts.length - i;
+      break;
+    }
+  }
+  if (suffixLen >= parts.length) suffixLen = parts.length - 1;
+  return {
+    registrable: parts.slice(-(suffixLen + 1)).join("."),
+    publicSuffix: parts.slice(-suffixLen).join("."),
+  };
+}
+
+function skeletonAscii(value) {
+  const confusable = CANONICAL_BUNDLE.confusableMap;
+  const leet = CANONICAL_BUNDLE.leetMap;
+  let out = "";
+  const base = value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  for (const ch of base) {
+    const mapped = (confusable[ch] || ch).toLowerCase();
+    out += leet[mapped] || mapped;
+  }
+  return out.replaceAll("rn", "m").replaceAll("vv", "w");
 }
 
 function levenshtein(a, b) {
@@ -244,6 +174,13 @@ function extractUrls(text) {
   return [...seen];
 }
 
+function isIpHost(host) {
+  const stripped = host.replace(/^\[|\]$/g, "");
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(stripped)) return true;
+  if (stripped.includes(":") && /^[0-9a-f:.]+$/i.test(stripped)) return true;
+  return false;
+}
+
 export function inspectUrlOffline(rawUrl, indicators, evidence) {
   const cleaned = refangUrl(rawUrl);
   if (!cleaned) return;
@@ -260,6 +197,7 @@ export function inspectUrlOffline(rawUrl, indicators, evidence) {
       category: "suspicious_url",
       severity: "medium",
       weight: 0.35,
+      correlationGroup: "url_structure",
       title: "Malformed web address",
       explanation: "The URL syntax is malformed and could not be parsed cleanly.",
       action: "Do not open malformed links.",
@@ -274,6 +212,7 @@ export function inspectUrlOffline(rawUrl, indicators, evidence) {
       category: "suspicious_url",
       severity: "critical",
       weight: 0.85,
+      correlationGroup: "dangerous_scheme",
       title: `Dangerous '${scheme}:' link scheme`,
       explanation: "Executable or local-file link schemes are unsafe.",
       action: "Never open this link.",
@@ -289,6 +228,7 @@ export function inspectUrlOffline(rawUrl, indicators, evidence) {
       category: "phishing",
       severity: "critical",
       weight: 0.82,
+      correlationGroup: "credential_harvest",
       title: "Misleading '@' credential trick in URL",
       explanation: "The '@' symbol hides the real destination domain after the '@'.",
       action: "Do not click links containing '@' in the website address.",
@@ -296,102 +236,187 @@ export function inspectUrlOffline(rawUrl, indicators, evidence) {
     evidence.push({ indicatorId: "url_userinfo_deception", snippet: authority.slice(0, 180) });
   }
 
-  const host = parsed.hostname.toLowerCase();
-  const reg = registrableDomain(host);
-  const tld = host.split(".").pop() || "";
+  const rawHost = parsed.hostname.toLowerCase();
+  if (!rawHost) return;
 
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+  if (isIpHost(rawHost)) {
+    const stripped = rawHost.replace(/^\[|\]$/g, "");
+    const isPrivate =
+      /^127\.|^10\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^::1$|^::ffff:127\./i.test(stripped);
     indicators.push({
-      id: "url_raw_ip_host",
+      id: isPrivate ? "url_private_or_metadata_ip" : "url_raw_ip_host",
       category: "suspicious_url",
       severity: "high",
-      weight: 0.65,
-      title: "Website uses a raw IP address instead of a domain name",
-      explanation: "Legitimate banks and services use recognizable domain names, not raw IP addresses.",
-      action: "Do not enter passwords or payment details on an IP-address website.",
+      weight: isPrivate ? 0.72 : 0.65,
+      correlationGroup: "ip_host",
+      title: isPrivate
+        ? "Link points to internal or metadata IP address"
+        : "Website uses a raw IP address instead of a domain name",
+      explanation: "Legitimate consumer services use recognizable domain names, not raw IP addresses.",
+      action: "Do not log in or enter payment details on an IP-address website.",
     });
-    evidence.push({ indicatorId: "url_raw_ip_host", snippet: host });
+    evidence.push({
+      indicatorId: isPrivate ? "url_private_or_metadata_ip" : "url_raw_ip_host",
+      snippet: rawHost,
+    });
+    return;
   }
 
-  if (host.includes("xn--") || /[^\x00-\x7f]/.test(host)) {
+  const decodedHost = decodePunycodeHost(rawHost);
+  const { registrable, publicSuffix } = extractRegistrableWithPsl(decodedHost);
+  const labels = decodedHost.split(".").filter(Boolean);
+  const tld = labels[labels.length - 1] || "";
+
+  const isIdn = rawHost.includes("xn--") || /[^\x00-\x7f]/.test(decodedHost);
+  const mixed = hasMixedScriptHost(decodedHost, publicSuffix);
+  if (isIdn && mixed) {
     indicators.push({
       id: "url_unicode_homograph",
       category: "homograph_impersonation",
       severity: "critical",
-      weight: 0.8,
-      title: "Internationalized / Punycode lookalike risk",
-      explanation: "Domain uses Punycode or non-ASCII characters that can visually imitate a trusted brand.",
+      weight: 0.82,
+      correlationGroup: "homograph",
+      title: "Lookalike Unicode characters (homograph attack) in domain",
+      explanation: `Domain '${decodedHost}' mixes character scripts to visually imitate a trusted brand.`,
       action: "Type the official domain manually in a new browser tab instead of clicking.",
     });
-    evidence.push({ indicatorId: "url_unicode_homograph", snippet: host });
+    evidence.push({ indicatorId: "url_unicode_homograph", snippet: `${rawHost} -> ${decodedHost}` });
   }
 
-  if (host && !OFFICIAL_DOMAINS.has(reg)) {
-    const mainLabel = skeletonAscii(reg.split(".")[0]);
-    const hostSkel = skeletonAscii(host);
+  const isOfficial = OFFICIAL_DOMAINS.has(registrable);
+  if (decodedHost && !isOfficial) {
+    const mainLabel = skeletonAscii(registrable.split(".")[0]);
+    const hostSkel = skeletonAscii(decodedHost);
     let matchedBrand = false;
 
-    for (const brand of BRAND_LABELS) {
-      if (brand.length >= 4 && (mainLabel === brand || levenshtein(mainLabel, brand) === 1)) {
+    for (const brand of BRAND_ENTRIES) {
+      if (brand.label.length < 4) {
+        if (mainLabel === brand.label && registrable !== brand.domain) {
+          indicators.push({
+            id: "url_brand_typosquat",
+            category: "homograph_impersonation",
+            severity: "high",
+            weight: 0.74,
+            correlationGroup: "homograph",
+            title: `Lookalike typosquat of '${brand.name}'`,
+            explanation: `'${registrable}' closely mimics '${brand.domain}'.`,
+            action: `Visit '${brand.domain}' directly instead.`,
+          });
+          evidence.push({ indicatorId: "url_brand_typosquat", snippet: registrable });
+          matchedBrand = true;
+          break;
+        }
+        continue;
+      }
+      const dist = levenshtein(mainLabel, brand.label);
+      if (mainLabel === brand.label && registrable !== brand.domain) {
+        indicators.push({
+          id: "url_brand_lookalike_exact",
+          category: "homograph_impersonation",
+          severity: "critical",
+          weight: 0.80,
+          correlationGroup: "homograph",
+          title: `Lookalike impersonation of ${brand.name}`,
+          explanation: `'${registrable}' mimics '${brand.domain}'.`,
+          action: `Do not sign in; go directly to '${brand.domain}'.`,
+        });
+        evidence.push({ indicatorId: "url_brand_lookalike_exact", snippet: registrable });
+        matchedBrand = true;
+        break;
+      }
+      if (dist === 1 || (dist === 2 && (brand.label.length >= 7 || (isIdn && brand.label.length >= 6)))) {
         indicators.push({
           id: "url_brand_typosquat",
           category: "homograph_impersonation",
           severity: "high",
-          weight: 0.74,
-          title: `Lookalike typosquat of '${brand}'`,
-          explanation: `'${reg}' closely mimics the official '${brand}' brand.`,
-          action: `Visit the official '${brand}' website manually instead.`,
+          weight: 0.72,
+          correlationGroup: "homograph",
+          title: `Typosquatted lookalike of ${brand.name}`,
+          explanation: `'${registrable}' differs from '${brand.domain}' by ${dist} character(s).`,
+          action: `Visit the official '${brand.domain}' website manually instead.`,
         });
-        evidence.push({ indicatorId: "url_brand_typosquat", snippet: reg });
+        evidence.push({ indicatorId: "url_brand_typosquat", snippet: registrable });
         matchedBrand = true;
         break;
       }
     }
 
     if (!matchedBrand) {
-      for (const brand of BRAND_LABELS) {
-        if (brand.length >= 4 && hostSkel.includes(brand)) {
+      for (const brand of BRAND_ENTRIES) {
+        if (brand.label.length >= 4 && hostSkel.includes(brand.label) && !registrable.endsWith(brand.domain)) {
           indicators.push({
             id: "url_brand_subdomain_or_hyphen",
             category: "impersonation",
             severity: "high",
             weight: 0.68,
-            title: `Unofficial domain containing '${brand}'`,
-            explanation: `The real owning domain is '${reg}', not an official '${brand}' domain.`,
-            action: `Do not log in; visit '${brand}' directly.`,
+            correlationGroup: "brand_impersonation",
+            title: `Unofficial domain containing '${brand.name}'`,
+            explanation: `The real owning domain is '${registrable}', not official '${brand.domain}'.`,
+            action: `Do not log in; visit '${brand.domain}' directly.`,
           });
-          evidence.push({ indicatorId: "url_brand_subdomain_or_hyphen", snippet: host });
+          evidence.push({ indicatorId: "url_brand_subdomain_or_hyphen", snippet: decodedHost });
           break;
         }
       }
     }
   }
 
-  if (SHORTENERS.has(reg)) {
+  if (SHORTENERS.has(registrable)) {
     indicators.push({
-      id: "url_shortener",
+      id: "url_shortener_hidden_destination",
       category: "suspicious_url",
       severity: "medium",
       weight: 0.38,
+      correlationGroup: "url_structure",
       title: "Shortened link hides destination",
-      explanation: `'${reg}' redirects to a hidden destination that cannot be verified offline.`,
+      explanation: `'${registrable}' redirects to a hidden destination that cannot be verified offline.`,
       action: "Be cautious with unexpected shortened links.",
     });
-    evidence.push({ indicatorId: "url_shortener", snippet: cleaned.slice(0, 120) });
+    evidence.push({ indicatorId: "url_shortener_hidden_destination", snippet: cleaned.slice(0, 120) });
   }
 
-  if (!OFFICIAL_DOMAINS.has(reg) && SUSPICIOUS_TLDS.has(tld)) {
+  const fullPathAndHost = `${decodedHost}${parsed.pathname}`.toLowerCase();
+  const hasAuthCue = AUTH_KEYWORDS.some((kw) => fullPathAndHost.includes(kw));
+  if (!isOfficial && SUSPICIOUS_TLDS.has(tld)) {
     indicators.push({
       id: "url_suspicious_tld",
       category: "suspicious_url",
-      severity: "high",
-      weight: 0.56,
+      severity: hasAuthCue ? "high" : "medium",
+      weight: hasAuthCue ? 0.58 : 0.34,
+      correlationGroup: "url_structure",
       title: `Low-reputation top-level domain '.${tld}'`,
       explanation: `The '.${tld}' domain suffix is frequently abused in short-lived scam campaigns.`,
       action: "Verify the organization's real website independently.",
     });
-    evidence.push({ indicatorId: "url_suspicious_tld", snippet: host });
+    evidence.push({ indicatorId: "url_suspicious_tld", snippet: decodedHost });
   }
+}
+
+function scoreWithCorrelationDamping(indicators) {
+  if (indicators.length === 0) return 0.0;
+  const severityFloor = { low: 0.0, medium: 0.0, high: 45.0, critical: 72.0 };
+  const rank = { low: 1, medium: 2, high: 3, critical: 4 };
+  let highestSeverity = "low";
+
+  const groups = new Map();
+  for (const ind of indicators) {
+    if (rank[ind.severity] > rank[highestSeverity]) highestSeverity = ind.severity;
+    const key = `${ind.category}:${ind.correlationGroup || ind.category}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(ind.weight);
+  }
+
+  let survival = 1.0;
+  for (const weights of groups.values()) {
+    weights.sort((a, b) => b - a);
+    weights.forEach((w, idx) => {
+      const effective = idx === 0 ? w : w * 0.65;
+      survival *= 1 - Math.max(0, Math.min(0.95, effective));
+    });
+  }
+
+  const base = Math.max(100 * (1 - survival), severityFloor[highestSeverity]);
+  return Math.round(Math.min(100, base) * 10) / 10;
 }
 
 export function analyzeInput({ text = "", url = "" }) {
@@ -399,19 +424,22 @@ export function analyzeInput({ text = "", url = "" }) {
   const rawUrl = String(url || "").trim().slice(0, 2_048);
   const indicators = [];
   const evidence = [];
+  const seenIds = new Set();
 
   if (rawText.trim()) {
     const deobf = rawText.replace(/[\u200b-\u200d\ufeff\u2060]/g, "");
-    for (const rule of TEXT_RULES) {
-      if (rule.guards.some((g) => g.test(deobf))) continue;
+    for (const rule of COMPILED_RULES) {
+      if (rule.negativePatterns.some((g) => g.test(deobf))) continue;
       for (const pat of rule.patterns) {
         const m = deobf.match(pat);
-        if (m) {
+        if (m && !seenIds.has(rule.id)) {
+          seenIds.add(rule.id);
           indicators.push({
             id: rule.id,
             category: rule.category,
             severity: rule.severity,
             weight: rule.weight,
+            correlationGroup: rule.correlationGroup,
             title: rule.title,
             explanation: rule.explanation,
             action: rule.action,
@@ -427,6 +455,7 @@ export function analyzeInput({ text = "", url = "" }) {
         category: "social_engineering",
         severity: "medium",
         weight: 0.45,
+        correlationGroup: "obfuscation",
         title: "Invisible zero-width character obfuscation",
         explanation: "Hidden Unicode zero-width characters were inserted to evade keyword filters.",
         action: "Treat messages using invisible formatting tricks as suspicious.",
@@ -442,9 +471,7 @@ export function analyzeInput({ text = "", url = "" }) {
     inspectUrlOffline(rawUrl, indicators, evidence);
   }
 
-  let survival = 1.0;
-  for (const ind of indicators) survival *= 1 - ind.weight;
-  const riskScore = Math.round(100 * (1 - survival) * 10) / 10;
+  const riskScore = scoreWithCorrelationDamping(indicators);
   const riskCategory =
     riskScore >= 80 ? "critical" : riskScore >= 55 ? "high" : riskScore >= 25 ? "moderate" : "low";
 
@@ -460,7 +487,7 @@ export function analyzeInput({ text = "", url = "" }) {
     uncertainty: {
       level: indicators.length === 0 ? "medium" : "low",
       reasons: [
-        "Browser-local heuristic baseline running client-side without external APIs or live URL visits.",
+        "Canonical rule engine running locally client-side without external APIs or live URL visits.",
       ],
     },
     indicators,

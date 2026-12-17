@@ -12,6 +12,7 @@ from openscamdefense.core.models import (
     DetectorResult,
     InputType,
 )
+from openscamdefense.core.policy import SecurityPolicy
 from openscamdefense.core.scoring import aggregate_detector_results
 from openscamdefense.core.security import (
     extract_urls_safely,
@@ -45,6 +46,7 @@ class DetectionPipeline:
         detectors: Optional[Sequence[BaseDetector]] = None,
         provider: Optional[BaseModelProvider] = None,
         store: Optional[SQLiteAnalysisStore] = None,
+        policy: Optional[SecurityPolicy] = None,
     ) -> None:
         self.detectors: List[BaseDetector] = (
             list(detectors)
@@ -59,6 +61,7 @@ class DetectionPipeline:
         )
         self.provider: BaseModelProvider = provider or RuleOnlyProvider()
         self.store = store
+        self.policy: SecurityPolicy = policy or SecurityPolicy()
 
     def _run_context(
         self,
@@ -66,14 +69,21 @@ class DetectionPipeline:
         raw_preview_source: str,
         save_to_history: bool,
         started: float,
+        owner_id: str = "local",
+        tenant_id: str = "default",
     ) -> AnalysisResult:
         detector_results: List[DetectorResult] = []
+        detector_availability: Dict[str, str] = {}
         for detector in self.detectors:
             if not detector.supports(context.input_type):
+                detector_availability[detector.name] = "not_applicable"
                 continue
             try:
-                detector_results.append(detector.analyze(context))
+                res = detector.analyze(context)
+                detector_results.append(res)
+                detector_availability[detector.name] = "degraded" if res.warnings else "available"
             except Exception as exc:
+                detector_availability[detector.name] = "failed"
                 detector_results.append(
                     DetectorResult(
                         detector_name=detector.name,
@@ -84,10 +94,20 @@ class DetectionPipeline:
 
         rule_only_mode = self.provider.kind == ProviderKind.RULE_ONLY
         advisory_score: Optional[float] = None
-        if not rule_only_mode and context.raw_text:
-            prediction = self.provider.predict(context.raw_text)
-            if prediction.advisory_score is not None:
-                advisory_score = prediction.advisory_score
+        model_failures: List[str] = []
+        if rule_only_mode:
+            detector_availability[f"provider:{self.provider.name}"] = "rule_only"
+        elif context.raw_text:
+            try:
+                prediction = self.provider.predict(context.raw_text)
+                if prediction.advisory_score is not None:
+                    advisory_score = prediction.advisory_score
+                detector_availability[f"provider:{self.provider.name}"] = "available"
+            except Exception as exc:
+                model_failures.append(f"{self.provider.name}:{type(exc).__name__}")
+                detector_availability[f"provider:{self.provider.name}"] = "failed"
+        else:
+            detector_availability[f"provider:{self.provider.name}"] = "not_applicable"
 
         (
             risk_score,
@@ -100,6 +120,8 @@ class DetectionPipeline:
             recommended_actions,
             limitations,
             summary,
+            insufficient_information,
+            category_scores,
         ) = aggregate_detector_results(
             input_type=context.input_type,
             raw_text=context.raw_text,
@@ -107,6 +129,8 @@ class DetectionPipeline:
             results=detector_results,
             rule_only_mode=rule_only_mode,
             provider_advisory_score=advisory_score,
+            policy=self.policy,
+            model_failures=model_failures,
         )
 
         # Add localized defensive tip when non-English text is detected
@@ -138,14 +162,29 @@ class DetectionPipeline:
             limitations=limitations,
             processing_time_ms=elapsed_ms,
             summary=summary,
+            insufficient_information=insufficient_information,
+            category_scores=category_scores,
+            detector_availability=detector_availability,
+            model_failures=model_failures,
+            policy_profile=self.policy.profile.value,
         )
 
         if save_to_history and self.store is not None:
-            self.store.save(result, raw_preview_source)
+            self.store.save(
+                result,
+                raw_preview_source,
+                owner_id=owner_id,
+                tenant_id=tenant_id,
+            )
 
         return result
 
-    def analyze(self, request: AnalysisRequest) -> AnalysisResult:
+    def analyze(
+        self,
+        request: AnalysisRequest,
+        owner_id: str = "local",
+        tenant_id: str = "default",
+    ) -> AnalysisResult:
         """Validate, inspect offline, aggregate risk, and optionally persist to SQLite."""
         started = time.perf_counter()
 
@@ -176,26 +215,49 @@ class DetectionPipeline:
         if target_url and raw_text:
             raw_preview_source = f"{target_url} | {raw_text}"
 
-        return self._run_context(context, raw_preview_source, request.save_to_history, started)
+        return self._run_context(
+            context,
+            raw_preview_source,
+            request.save_to_history,
+            started,
+            owner_id=owner_id,
+            tenant_id=tenant_id,
+        )
 
     def analyze_text(
         self,
         text: str,
         language_hint: Optional[str] = None,
         save_to_history: bool = False,
+        owner_id: str = "local",
+        tenant_id: str = "default",
     ) -> AnalysisResult:
         return self.analyze(
-            AnalysisRequest(text=text, language_hint=language_hint, save_to_history=save_to_history)
+            AnalysisRequest(text=text, language_hint=language_hint, save_to_history=save_to_history),
+            owner_id=owner_id,
+            tenant_id=tenant_id,
         )
 
-    def analyze_url(self, url: str, save_to_history: bool = False) -> AnalysisResult:
-        return self.analyze(AnalysisRequest(url=url, save_to_history=save_to_history))
+    def analyze_url(
+        self,
+        url: str,
+        save_to_history: bool = False,
+        owner_id: str = "local",
+        tenant_id: str = "default",
+    ) -> AnalysisResult:
+        return self.analyze(
+            AnalysisRequest(url=url, save_to_history=save_to_history),
+            owner_id=owner_id,
+            tenant_id=tenant_id,
+        )
 
     def analyze_email(
         self,
         raw_email: str | bytes,
         language_hint: Optional[str] = None,
         save_to_history: bool = False,
+        owner_id: str = "local",
+        tenant_id: str = "default",
     ) -> AnalysisResult:
         """Parse an RFC 5322 / .eml email strictly offline and inspect headers, body, and links."""
         started = time.perf_counter()
@@ -213,7 +275,14 @@ class DetectionPipeline:
             metadata={"parsed_email": parsed},
         )
         preview = f"Subject: {parsed.subject or '(none)'} | From: {parsed.from_addr or '(unknown)'}"
-        return self._run_context(context, preview, save_to_history, started)
+        return self._run_context(
+            context,
+            preview,
+            save_to_history,
+            started,
+            owner_id=owner_id,
+            tenant_id=tenant_id,
+        )
 
     def analyze_image(
         self,
@@ -222,6 +291,8 @@ class DetectionPipeline:
         language_hint: Optional[str] = None,
         save_to_history: bool = False,
         input_type: InputType = InputType.IMAGE,
+        owner_id: str = "local",
+        tenant_id: str = "default",
     ) -> AnalysisResult:
         """Inspect screenshot/QR image offline via OpenCV QR decoder + optional local OCR."""
         started = time.perf_counter()
@@ -249,7 +320,14 @@ class DetectionPipeline:
             metadata={"image_artifacts": artifacts},
         )
         preview = f"Image {artifacts.format_name} ({artifacts.width}x{artifacts.height}), QRs={len(artifacts.qr_payloads)}"
-        return self._run_context(context, preview, save_to_history, started)
+        return self._run_context(
+            context,
+            preview,
+            save_to_history,
+            started,
+            owner_id=owner_id,
+            tenant_id=tenant_id,
+        )
 
     def analyze_qr(
         self,
@@ -270,6 +348,8 @@ class DetectionPipeline:
         stt_backend: Optional[STTBackend] = None,
         language_hint: Optional[str] = None,
         save_to_history: bool = False,
+        owner_id: str = "local",
+        tenant_id: str = "default",
     ) -> AnalysisResult:
         """Inspect a call/voicemail transcript (and optional bounded WAV audio) offline."""
         started = time.perf_counter()
@@ -289,4 +369,11 @@ class DetectionPipeline:
             metadata={"audio_info": audio_info} if audio_info else {},
         )
         preview = f"Audio transcript ({len(raw_text)} chars)"
-        return self._run_context(context, preview, save_to_history, started)
+        return self._run_context(
+            context,
+            preview,
+            save_to_history,
+            started,
+            owner_id=owner_id,
+            tenant_id=tenant_id,
+        )

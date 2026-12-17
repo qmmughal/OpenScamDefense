@@ -6,9 +6,9 @@ import hmac
 import json
 import os
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from pathlib import Path
-from typing import Deque, Dict, List, Literal, Optional
+from typing import Deque, Dict, List, Literal, Optional, Sequence
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,6 +17,14 @@ from pydantic import BaseModel, Field
 
 from openscamdefense import __version__
 from openscamdefense.api.taxii import create_taxii_router
+from openscamdefense.core.audit import SecurityAuditLogger
+from openscamdefense.core.auth import (
+    AuthConfig,
+    AuthError,
+    AuthPrincipal,
+    Role,
+    authenticate_request,
+)
 from openscamdefense.core.community import (
     CommunityReportRecord,
     CommunityReportStatus,
@@ -30,7 +38,7 @@ from openscamdefense.core.models import (
     HistorySummaryItem,
 )
 from openscamdefense.core.pipeline import DetectionPipeline
-from openscamdefense.core.security import InputValidationError
+from openscamdefense.core.security import InputValidationError, validate_analysis_id
 from openscamdefense.core.storage import SQLiteAnalysisStore
 from openscamdefense.detectors.qr_and_image import MAX_IMAGE_BYTES, ImageValidationError
 from openscamdefense.providers.hf_provider import HFTransformersProvider
@@ -42,6 +50,20 @@ from openscamdefense.providers.rule_only import RuleOnlyProvider
 
 MAX_JSON_BODY_BYTES = 256 * 1024  # 256 KB for JSON text/email payloads
 MAX_UPLOAD_BODY_BYTES = MAX_IMAGE_BYTES + 1024 * 1024  # 11 MB multipart cap
+MAX_RATE_LIMIT_BUCKETS = 10_000
+
+
+def _make_replay_receive(body_bytes: bytes):
+    sent = False
+
+    async def _receive():
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body_bytes, "more_body": False}
+        return {"type": "http.disconnect"}
+
+    return _receive
 
 
 class TextAnalyzePayload(BaseModel):
@@ -158,14 +180,37 @@ def create_app(
     community_db_path: Optional[Path] = None,
     rate_limit_per_min: int = 60,
     moderator_tokens: Optional[Dict[str, str]] = None,
+    auth_config: Optional[AuthConfig] = None,
+    storage_encryption_key: Optional[str] = None,
+    retention_days: Optional[int] = None,
+    audit_logger: Optional[SecurityAuditLogger] = None,
 ) -> FastAPI:
     """Create and configure the OpenScamDefense FastAPI application."""
-    store = SQLiteAnalysisStore(db_path=db_path)
+    store = SQLiteAnalysisStore(db_path=db_path, encryption_key=storage_encryption_key)
+    env_retention = os.environ.get("OSD_HISTORY_RETENTION_DAYS", "").strip()
+    resolved_retention = (
+        retention_days
+        if retention_days is not None
+        else (int(env_retention) if env_retention.isdigit() else None)
+    )
+    if resolved_retention is not None and resolved_retention >= 0:
+        purged = store.purge_expired(resolved_retention)
+    else:
+        purged = 0
+
     if community_db_path is None and db_path is not None:
         community_db_path = Path(db_path).parent / "community.db"
     community_store = CommunityReportStore(db_path=community_db_path)
     pipeline = DetectionPipeline(store=store)
     registry = ModelRegistry()
+    active_auth = auth_config if auth_config is not None else AuthConfig.from_env()
+    audit = audit_logger if audit_logger is not None else SecurityAuditLogger()
+    if purged > 0:
+        audit.record(
+            "history_purged_retention",
+            "ok",
+            details={"deleted_count": purged, "retention_days": resolved_retention},
+        )
     active_moderator_tokens = (
         dict(moderator_tokens)
         if moderator_tokens is not None
@@ -181,10 +226,12 @@ def create_app(
         ),
         license_info={"name": "Apache-2.0"},
     )
+    app.state.audit_logger = audit
+    app.state.store = store
 
     cors_env = os.environ.get("OSD_CORS_ORIGINS", "")
     allowed_origins = (
-        [o.strip() for o in cors_env.split(",") if o.strip()]
+        [o.strip() for o in cors_env.split(",") if o.strip() and not (active_auth.is_enforced and o.strip() == "*")]
         if cors_env
         else [
             "http://localhost:3000",
@@ -199,13 +246,37 @@ def create_app(
         allow_origins=allowed_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Authorization", "X-OSD-API-Key", "X-OSD-Moderator-Token"],
     )
 
-    request_windows: Dict[str, Deque[float]] = defaultdict(deque)
+    request_windows: "OrderedDict[str, Deque[float]]" = OrderedDict()
+
+    def _authorize(
+        request: Request,
+        x_osd_api_key: Optional[str],
+        authorization: Optional[str],
+        required_roles: Optional[Sequence[Role]] = None,
+    ) -> AuthPrincipal:
+        client_ip = request.client.host if request.client else "unknown"
+        try:
+            return authenticate_request(
+                active_auth,
+                api_key=x_osd_api_key,
+                authorization=authorization,
+                required_roles=required_roles,
+            )
+        except AuthError as exc:
+            audit.record(
+                "auth_failed" if exc.status_code == 401 else "auth_forbidden",
+                "denied",
+                client_ip=client_ip,
+                details={"path": request.url.path, "status": exc.status_code},
+            )
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
     @app.middleware("http")
     async def security_and_rate_limit_middleware(request: Request, call_next):
+        client_ip = request.client.host if request.client else "unknown"
         max_bytes = (
             MAX_UPLOAD_BODY_BYTES
             if request.url.path == "/api/v1/analyze/image"
@@ -213,25 +284,46 @@ def create_app(
         )
         content_length = request.headers.get("content-length")
         if content_length and content_length.isdigit() and int(content_length) > max_bytes:
+            audit.record("payload_too_large", "denied", client_ip=client_ip, details={"path": request.url.path})
             return JSONResponse(
                 status_code=413,
                 content={"detail": f"Request payload exceeds {max_bytes} bytes limit."},
             )
         if request.method in {"POST", "PUT", "PATCH"}:
-            body_bytes = await request.body()
-            if len(body_bytes) > max_bytes:
-                return JSONResponse(
-                    status_code=413,
-                    content={"detail": f"Request payload exceeds {max_bytes} bytes limit."},
-                )
+            chunks: List[bytes] = []
+            total = 0
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > max_bytes:
+                    audit.record(
+                        "payload_too_large",
+                        "denied",
+                        client_ip=client_ip,
+                        details={"path": request.url.path},
+                    )
+                    return JSONResponse(
+                        status_code=413,
+                        content={"detail": f"Request payload exceeds {max_bytes} bytes limit."},
+                    )
+                chunks.append(chunk)
+            body_bytes = b"".join(chunks)
+            request._body = body_bytes
+            request._receive = _make_replay_receive(body_bytes)
 
         if request.url.path != "/health" and rate_limit_per_min > 0:
-            client_ip = request.client.host if request.client else "unknown"
             now = time.monotonic()
+            if client_ip not in request_windows:
+                while len(request_windows) >= MAX_RATE_LIMIT_BUCKETS:
+                    request_windows.popitem(last=False)
+                request_windows[client_ip] = deque()
+            else:
+                request_windows.move_to_end(client_ip)
+
             window = request_windows[client_ip]
             while window and now - window[0] > 60.0:
                 window.popleft()
             if len(window) >= rate_limit_per_min:
+                audit.record("rate_limited", "denied", client_ip=client_ip, details={"path": request.url.path})
                 return JSONResponse(
                     status_code=429,
                     content={"detail": "Rate limit exceeded. Please wait a moment and try again."},
@@ -283,43 +375,71 @@ def create_app(
         return {"model_id": model_id, **registry.check_compatibility(model_id)}
 
     @app.post("/api/v1/analyze/text", response_model=AnalysisResult, tags=["analysis"])
-    def analyze_text(payload: TextAnalyzePayload) -> AnalysisResult:
+    def analyze_text(
+        payload: TextAnalyzePayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> AnalysisResult:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
         try:
             return pipeline.analyze_text(
                 text=payload.text,
                 language_hint=payload.language_hint,
                 save_to_history=payload.save_to_history,
+                owner_id=principal.subject,
+                tenant_id=principal.tenant_id,
             )
         except (InputValidationError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/analyze/url", response_model=AnalysisResult, tags=["analysis"])
-    def analyze_url(payload: UrlAnalyzePayload) -> AnalysisResult:
+    def analyze_url(
+        payload: UrlAnalyzePayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> AnalysisResult:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
         try:
             return pipeline.analyze_url(
                 url=payload.url,
                 save_to_history=payload.save_to_history,
+                owner_id=principal.subject,
+                tenant_id=principal.tenant_id,
             )
         except (InputValidationError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/analyze/email", response_model=AnalysisResult, tags=["analysis"])
-    def analyze_email(payload: EmailAnalyzePayload) -> AnalysisResult:
+    def analyze_email(
+        payload: EmailAnalyzePayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> AnalysisResult:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
         try:
             return pipeline.analyze_email(
                 raw_email=payload.raw_email,
                 language_hint=payload.language_hint,
                 save_to_history=payload.save_to_history,
+                owner_id=principal.subject,
+                tenant_id=principal.tenant_id,
             )
         except (InputValidationError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/analyze/image", response_model=AnalysisResult, tags=["analysis"])
     async def analyze_image(
+        request: Request,
         file: UploadFile = File(...),
         save_to_history: bool = Form(default=False),
         language_hint: Optional[str] = Form(default=None),
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
     ) -> AnalysisResult:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
         raw_bytes = await file.read(MAX_IMAGE_BYTES + 1)
         if len(raw_bytes) > MAX_IMAGE_BYTES:
             raise HTTPException(status_code=413, detail="Uploaded image exceeds 10 MB limit.")
@@ -328,68 +448,178 @@ def create_app(
                 image_bytes=raw_bytes,
                 language_hint=language_hint,
                 save_to_history=save_to_history,
+                owner_id=principal.subject,
+                tenant_id=principal.tenant_id,
             )
         except (ImageValidationError, InputValidationError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.post("/api/v1/analyze", response_model=AnalysisResult, tags=["analysis"])
-    def analyze_combined(payload: AnalysisRequest) -> AnalysisResult:
+    def analyze_combined(
+        payload: AnalysisRequest,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> AnalysisResult:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
         try:
-            return pipeline.analyze(payload)
+            return pipeline.analyze(
+                payload,
+                owner_id=principal.subject,
+                tenant_id=principal.tenant_id,
+            )
         except (InputValidationError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/api/v1/history", response_model=List[HistorySummaryItem], tags=["history"])
-    def list_history(limit: int = Query(default=50, ge=1, le=200)) -> List[HistorySummaryItem]:
-        return store.list_recent(limit=limit)
+    def list_history(
+        request: Request,
+        limit: int = Query(default=50, ge=1, le=200),
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> List[HistorySummaryItem]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        return store.list_recent(
+            limit=limit,
+            owner_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            allow_all_owners_in_tenant=(principal.role == Role.ADMIN),
+        )
 
     @app.get("/api/v1/history/{analysis_id}", response_model=AnalysisResult, tags=["history"])
-    def get_history_item(analysis_id: str) -> AnalysisResult:
-        item = store.get(analysis_id)
+    def get_history_item(
+        analysis_id: str,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> AnalysisResult:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        try:
+            safe_id = validate_analysis_id(analysis_id)
+        except InputValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        item = store.get(
+            safe_id,
+            owner_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            allow_all_owners_in_tenant=(principal.role == Role.ADMIN),
+        )
         if not item:
             raise HTTPException(status_code=404, detail="Analysis record not found.")
         return item
 
     @app.delete("/api/v1/history/{analysis_id}", tags=["history"])
-    def delete_history_item(analysis_id: str) -> Dict[str, object]:
-        deleted = store.delete(analysis_id)
+    def delete_history_item(
+        analysis_id: str,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        try:
+            safe_id = validate_analysis_id(analysis_id)
+        except InputValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        deleted = store.delete(
+            safe_id,
+            owner_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            allow_all_owners_in_tenant=(principal.role == Role.ADMIN),
+        )
         if not deleted:
             raise HTTPException(status_code=404, detail="Analysis record not found.")
-        return {"deleted": True, "analysis_id": analysis_id}
+        client_ip = request.client.host if request.client else "unknown"
+        audit.record(
+            "history_deleted",
+            "ok",
+            actor_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            client_ip=client_ip,
+            details={"analysis_id": safe_id},
+        )
+        return {"deleted": True, "analysis_id": safe_id}
 
     @app.delete("/api/v1/history", tags=["history"])
-    def clear_history() -> Dict[str, object]:
-        removed = store.clear_all()
+    def clear_history(
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        removed = store.clear_all(
+            owner_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            allow_all_owners_in_tenant=(principal.role == Role.ADMIN),
+        )
+        client_ip = request.client.host if request.client else "unknown"
+        audit.record(
+            "history_cleared",
+            "ok",
+            actor_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            client_ip=client_ip,
+            details={"deleted_count": removed},
+        )
         return {"cleared": True, "deleted_count": removed}
 
     @app.get("/api/v1/history/{analysis_id}/export", tags=["history"])
     def export_history_item(
         analysis_id: str,
+        request: Request,
         format: Literal["json", "markdown"] = Query(default="json"),
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
     ) -> Response:
-        item = store.get(analysis_id)
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        try:
+            safe_id = validate_analysis_id(analysis_id)
+        except InputValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        item = store.get(
+            safe_id,
+            owner_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            allow_all_owners_in_tenant=(principal.role == Role.ADMIN),
+        )
         if not item:
             raise HTTPException(status_code=404, detail="Analysis record not found.")
+        client_ip = request.client.host if request.client else "unknown"
+        audit.record(
+            "history_exported",
+            "ok",
+            actor_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            client_ip=client_ip,
+            details={"analysis_id": safe_id, "format": format},
+        )
         if format == "markdown":
             md = _format_markdown_report(item)
             return Response(
                 content=md,
                 media_type="text/markdown; charset=utf-8",
-                headers={"Content-Disposition": f'attachment; filename="{analysis_id}.md"'},
+                headers={"Content-Disposition": f'attachment; filename="{safe_id}.md"'},
             )
         return Response(
             content=item.model_dump_json(indent=2),
             media_type="application/json",
-            headers={"Content-Disposition": f'attachment; filename="{analysis_id}.json"'},
+            headers={"Content-Disposition": f'attachment; filename="{safe_id}.json"'},
         )
 
     @app.post("/api/v1/analyze/audio-transcript", response_model=AnalysisResult, tags=["analysis"])
-    def analyze_audio_transcript(payload: AudioTranscriptPayload) -> AnalysisResult:
+    def analyze_audio_transcript(
+        payload: AudioTranscriptPayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> AnalysisResult:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
         try:
             return pipeline.analyze_audio_transcript(
                 transcript=payload.transcript,
                 language_hint=payload.language_hint,
                 save_to_history=payload.save_to_history,
+                owner_id=principal.subject,
+                tenant_id=principal.tenant_id,
             )
         except (InputValidationError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -416,15 +646,36 @@ def create_app(
     def review_community_report(
         report_id: str,
         payload: ReviewPayload,
+        request: Request,
         x_osd_moderator_token: Optional[str] = Header(default=None),
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
     ) -> CommunityReportRecord:
-        moderator_id = _authenticate_moderator(x_osd_moderator_token, active_moderator_tokens)
+        if x_osd_moderator_token is not None or not active_auth.is_enforced:
+            moderator_id = _authenticate_moderator(x_osd_moderator_token, active_moderator_tokens)
+        else:
+            principal = _authorize(
+                request,
+                x_osd_api_key,
+                authorization,
+                required_roles=[Role.MODERATOR],
+            )
+            moderator_id = principal.subject
         try:
-            return community_store.review(
+            rec = community_store.review(
                 report_id=report_id,
                 reviewer_id=moderator_id,
                 decision=payload.decision,
             )
+            client_ip = request.client.host if request.client else "unknown"
+            audit.record(
+                "moderation_reviewed",
+                "ok",
+                actor_id=moderator_id,
+                client_ip=client_ip,
+                details={"report_id": report_id, "decision": payload.decision},
+            )
+            return rec
         except ModerationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -436,11 +687,32 @@ def create_app(
     def revoke_community_report(
         report_id: str,
         payload: RevokePayload,
+        request: Request,
         x_osd_moderator_token: Optional[str] = Header(default=None),
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
     ) -> CommunityReportRecord:
-        _authenticate_moderator(x_osd_moderator_token, active_moderator_tokens)
+        if x_osd_moderator_token is not None or not active_auth.is_enforced:
+            actor_id = _authenticate_moderator(x_osd_moderator_token, active_moderator_tokens)
+        else:
+            principal = _authorize(
+                request,
+                x_osd_api_key,
+                authorization,
+                required_roles=[Role.MODERATOR],
+            )
+            actor_id = principal.subject
         try:
-            return community_store.revoke(report_id=report_id, reason=payload.reason)
+            rec = community_store.revoke(report_id=report_id, reason=payload.reason)
+            client_ip = request.client.host if request.client else "unknown"
+            audit.record(
+                "moderation_revoked",
+                "ok",
+                actor_id=actor_id,
+                client_ip=client_ip,
+                details={"report_id": report_id},
+            )
+            return rec
         except ModerationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 

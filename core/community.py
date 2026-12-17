@@ -184,53 +184,63 @@ class CommunityReportStore:
     def review(
         self, report_id: str, reviewer_id: str, decision: str
     ) -> CommunityReportRecord:
-        rec = self.get(report_id)
-        if not rec:
-            raise ModerationError(f"Report '{report_id}' not found.")
-        if rec.status in {CommunityReportStatus.REJECTED, CommunityReportStatus.REVOKED}:
-            raise ModerationError(f"Report '{report_id}' is already closed ({rec.status.value}).")
-        if reviewer_id == rec.reporter_id:
-            raise ModerationError("Self-approval by original reporter is forbidden.")
-        if reviewer_id in rec.approvals or reviewer_id in rec.rejections:
-            raise ModerationError(f"Reviewer '{reviewer_id}' has already voted on this report.")
-
-        decision_l = decision.strip().lower()
-        if decision_l == "approve":
-            rec.approvals.append(reviewer_id)
-            rec.status = (
-                CommunityReportStatus.VERIFIED
-                if len(rec.approvals) >= self.REQUIRED_QUORUM
-                else CommunityReportStatus.UNDER_REVIEW
-            )
-        elif decision_l == "reject":
-            rec.rejections.append(reviewer_id)
-            rec.status = CommunityReportStatus.REJECTED
-        else:
-            raise ModerationError("Decision must be 'approve' or 'reject'.")
-
-        rec.updated_at = datetime.now(timezone.utc)
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT record_json FROM community_reports WHERE report_id = ?",
+                (report_id,),
+            ).fetchone()
+            if not row:
+                raise ModerationError(f"Report '{report_id}' not found.")
+            rec = CommunityReportRecord.model_validate_json(row["record_json"])
+            if rec.status in {CommunityReportStatus.REJECTED, CommunityReportStatus.REVOKED}:
+                raise ModerationError(f"Report '{report_id}' is already closed ({rec.status.value}).")
+            if reviewer_id == rec.reporter_id:
+                raise ModerationError("Self-approval by original reporter is forbidden.")
+            if reviewer_id in rec.approvals or reviewer_id in rec.rejections:
+                raise ModerationError(f"Reviewer '{reviewer_id}' has already voted on this report.")
+
+            decision_l = decision.strip().lower()
+            if decision_l == "approve":
+                rec.approvals.append(reviewer_id)
+                rec.status = (
+                    CommunityReportStatus.VERIFIED
+                    if len(rec.approvals) >= self.REQUIRED_QUORUM
+                    else CommunityReportStatus.UNDER_REVIEW
+                )
+            elif decision_l == "reject":
+                rec.rejections.append(reviewer_id)
+                rec.status = CommunityReportStatus.REJECTED
+            else:
+                raise ModerationError("Decision must be 'approve' or 'reject'.")
+
+            rec.updated_at = datetime.now(timezone.utc)
             conn.execute(
                 "UPDATE community_reports SET status = ?, record_json = ? WHERE report_id = ?",
                 (rec.status.value, rec.model_dump_json(), rec.report_id),
             )
-        return rec
+            return rec
 
     def revoke(self, report_id: str, reason: str) -> CommunityReportRecord:
         if not reason or len(reason.strip()) < 5:
             raise ModerationError("Revocation requires a clear reason (at least 5 characters).")
-        rec = self.get(report_id)
-        if not rec:
-            raise ModerationError(f"Report '{report_id}' not found.")
-        rec.status = CommunityReportStatus.REVOKED
-        rec.revocation_reason = reason.strip()
-        rec.updated_at = datetime.now(timezone.utc)
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT record_json FROM community_reports WHERE report_id = ?",
+                (report_id,),
+            ).fetchone()
+            if not row:
+                raise ModerationError(f"Report '{report_id}' not found.")
+            rec = CommunityReportRecord.model_validate_json(row["record_json"])
+            rec.status = CommunityReportStatus.REVOKED
+            rec.revocation_reason = reason.strip()
+            rec.updated_at = datetime.now(timezone.utc)
             conn.execute(
                 "UPDATE community_reports SET status = ?, record_json = ? WHERE report_id = ?",
                 (rec.status.value, rec.model_dump_json(), rec.report_id),
             )
-        return rec
+            return rec
 
     def export_verified_indicators(self) -> List[ThreatIndicatorRecord]:
         """Convert quorum-verified, non-revoked reports into ThreatIndicatorRecords."""

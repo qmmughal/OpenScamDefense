@@ -16,22 +16,29 @@ OpenScamDefense is structured as a modular monorepo prioritizing:
 ```text
 ai-scam-detector/
 ├── openscamdefense/       # Namespace bridge mapping monorepo modules cleanly
-├── core/                  # Domain models, security guards, scoring, pipeline, SQLite store
-├── detectors/             # BaseDetector ABC, TextScamDetector, OfflineURLDetector
-├── providers/             # BaseModelProvider, ModelRegistry, RuleOnly, Ollama, ONNX, HF adapters
-├── api/                   # FastAPI application, security middleware, rate limiting, REST routes
+├── core/                  # Domain models, auth/RBAC, Fernet storage, audit log, PSL domain parser, canonical rule engine, policy, scoring & pipeline
+├── rules/                 # Canonical cross-platform JSON rule bundles, schemas, PSL subset, JS compiler & golden fixtures
+├── detectors/             # BaseDetector ABC, TextScamDetector, OfflineURLDetector, EmailDetector, QRAndImageDetector, AudioScamDetector
+├── providers/             # BaseModelProvider, ModelRegistry, RuleOnly, LocalStatistical, Ollama, ONNX, HF adapters
+├── api/                   # FastAPI application, streaming size cap, LRU rate limiting, auth/RBAC & TAXII endpoints
 ├── cli/                   # Click + Rich CLI (`openscamdefense`)
-├── web/                   # Accessible React + TypeScript + Vite web application
-├── protocol/              # Versioned `osd-intel/v1` schema, anti-PII validator, STIX 2.1 exporter
-├── benchmarks/            # OpenScamBench runner, synthetic evaluation dataset, reproducible reports
-├── tests/                 # Unit, integration, offline-proof, security, CLI, API & benchmark tests
+├── web/                   # Accessible React + TypeScript + Vite web application (PWA)
+├── browser-extension/     # Minimal-permission Chrome/Edge MV3 & Firefox extension sharing canonical JS rules
+├── sdk/                   # Standalone Python (`openscamdefense-sdk`) and TypeScript (`@qmmughal/openscamdefense-sdk`) SDKs
+├── protocol/              # Versioned `osd-intel/v1` schema, anti-PII validator, STIX 2.1, MISP & Ed25519 signing
+├── models/                # Disjoint synthetic training fixtures, model cards, FP32 & INT8 ONNX artifacts
+├── datasets/              # Automated dataset PII & leakage validator
+├── benchmarks/            # OpenScamBench v1/v2/v3 runner, calibration metrics & reproducible reports
+├── huggingface/           # Hugging Face Static Space & Gradio app
+├── scripts/               # Security hygiene check, CycloneDX SBOM generator & wheel smoke tester
+├── tests/                 # Unit, integration, offline-proof, security hardening, cross-platform & Playwright E2E tests
 ├── docs/                  # Plugin guide & Architecture Decision Records (ADRs)
-├── deployment/            # Dockerfiles, nginx config, docker-compose.yml
-├── examples/              # Python & cURL integration examples
-└── .github/               # Issue templates, PR template, CI workflow
+├── deployment/            # Hardened Dockerfiles, nginx config, docker-compose.yml
+├── examples/              # Python, cURL & enterprise SIEM CEF/JSON examples
+└── .github/               # Issue templates, PR template, CI matrix, Security Gate & Release workflows
 ```
 
-*(Future directories planned in Milestones 2–4: `browser-extension/`, `sdk/python/`, `sdk/typescript/`, `models/`, `datasets/`, `mobile/`.)*
+*(Updated through Phase 6 hardening: canonical cross-platform rules, auth/RBAC, encrypted SQLite, offline PSL, correlation-damped scoring, and provider fault isolation.)*
 
 ---
 

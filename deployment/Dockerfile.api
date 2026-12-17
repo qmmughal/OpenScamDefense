@@ -6,10 +6,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN groupadd --system osd && useradd --system --gid osd --create-home osd \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libglib2.0-0 \
+        libgl1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system osd && useradd --system --gid osd --create-home osd \
     && mkdir -p /data && chown osd:osd /data
 
-COPY pyproject.toml README.md LICENSE ./
+COPY pyproject.toml README.md LICENSE MANIFEST.in ./
 COPY openscamdefense ./openscamdefense
 COPY core ./core
 COPY detectors ./detectors
@@ -18,6 +22,8 @@ COPY api ./api
 COPY cli ./cli
 COPY protocol ./protocol
 COPY benchmarks ./benchmarks
+COPY models ./models
+COPY rules ./rules
 
 RUN pip install --no-cache-dir .
 

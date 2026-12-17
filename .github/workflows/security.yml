@@ -2,7 +2,7 @@ name: Security & Privacy Gate
 
 on:
   push:
-    branches: [main]
+    branches: [main, "phase-*"]
   pull_request:
     branches: [main]
   schedule:
@@ -18,8 +18,34 @@ jobs:
           python-version: "3.12"
       - name: Run static secret & policy invariant check
         run: python scripts/security_hygiene_check.py
+      - name: Run Bandit static security scan
+        run: |
+          python -m pip install bandit
+          bandit -q -r core detectors providers api cli protocol rules
       - name: Validate datasets for PII and leakage
         run: python datasets/validate_dataset.py
       - name: Check npm dependency advisories (web)
         working-directory: web
         run: npm audit --audit-level=high
+      - name: Generate CycloneDX 1.5 SBOM
+        run: python scripts/generate_sbom.py --output release/sbom.cdx.json
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openscamdefense-sbom
+          path: release/sbom.cdx.json
+
+  container-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image for Trivy scan
+        run: docker build -f deployment/Dockerfile.api -t openscamdefense-api:scan .
+      - name: Scan Docker image for HIGH/CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: openscamdefense-api:scan
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL

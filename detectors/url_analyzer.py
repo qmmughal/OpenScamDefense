@@ -1,15 +1,17 @@
-"""Strictly offline URL, Punycode, homograph, and typosquatting analyzer."""
+"""Strictly offline URL, Punycode, homograph, PSL, and typosquatting analyzer."""
 
 from __future__ import annotations
 
 import math
 import re
-import unicodedata
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Set
 from urllib.parse import urlparse
 
-import idna
-
+from openscamdefense.core.domain_parser import (
+    OfflinePublicSuffixList,
+    normalize_and_parse_url,
+    skeleton_ascii,
+)
 from openscamdefense.core.models import (
     DetectorResult,
     EvidenceItem,
@@ -18,116 +20,16 @@ from openscamdefense.core.models import (
     ScamCategory,
     Severity,
 )
-from openscamdefense.core.security import classify_ip_host, refang_url
+from openscamdefense.core.rule_engine import load_brand_bundle
 from openscamdefense.detectors.base import AnalysisContext, BaseDetector
 
-# Curated global brands & government domains commonly impersonated in scams.
-_PROTECTED_DOMAINS: Dict[str, str] = {
-    "paypal.com": "PayPal",
-    "google.com": "Google",
-    "microsoft.com": "Microsoft",
-    "apple.com": "Apple",
-    "amazon.com": "Amazon",
-    "netflix.com": "Netflix",
-    "chase.com": "Chase Bank",
-    "bankofamerica.com": "Bank of America",
-    "wellsfargo.com": "Wells Fargo",
-    "citibank.com": "Citibank",
-    "usps.com": "USPS",
-    "fedex.com": "FedEx",
-    "ups.com": "UPS",
-    "dhl.com": "DHL",
-    "irs.gov": "IRS",
-    "ssa.gov": "Social Security Administration",
-    "coinbase.com": "Coinbase",
-    "binance.com": "Binance",
-    "metamask.io": "MetaMask",
-    "whatsapp.com": "WhatsApp",
-    "instagram.com": "Instagram",
-    "facebook.com": "Facebook",
-    "linkedin.com": "LinkedIn",
-    "github.com": "GitHub",
-}
-
-_PROTECTED_BRAND_LABELS = {dom.split(".")[0]: dom for dom in _PROTECTED_DOMAINS}
-
-_URL_SHORTENERS: Set[str] = {
-    "bit.ly",
-    "tinyurl.com",
-    "t.co",
-    "goo.gl",
-    "ow.ly",
-    "is.gd",
-    "buff.ly",
-    "rb.gy",
-    "cutt.ly",
-    "tiny.cc",
-    "shorturl.at",
-    "rebrand.ly",
-}
-
-_SUSPICIOUS_TLDS: Set[str] = {
-    "xyz",
-    "top",
-    "click",
-    "tk",
-    "ml",
-    "ga",
-    "cf",
-    "gq",
-    "icu",
-    "buzz",
-    "shop",
-    "cfd",
-    "sbs",
-    "vip",
-    "work",
-    "rest",
-}
-
-_AUTH_KEYWORDS = {
-    "login",
-    "signin",
-    "verify",
-    "secure",
-    "account",
-    "update",
-    "billing",
-    "confirm",
-    "wallet",
-    "unlock",
-    "support",
-    "claim",
-    "recovery",
-}
-
-# Common Cyrillic / Greek / Unicode confusables mapped to ASCII skeletons
-_CONFUSABLE_MAP: Dict[str, str] = {
-    "а": "a", "А": "a", "α": "a", "Α": "a",
-    "в": "b", "В": "b", "β": "b",
-    "с": "c", "С": "c", "ϲ": "c",
-    "ԁ": "d",
-    "е": "e", "Е": "e", "ε": "e", "Ε": "e",
-    "ġ": "g", "ɡ": "g",
-    "һ": "h", "Н": "h", "Η": "h",
-    "і": "i", "І": "i", "ї": "i", "ι": "i", "Ι": "i", "ı": "i",
-    "ј": "j", "Ј": "j",
-    "к": "k", "К": "k", "κ": "k",
-    "ӏ": "l", "ⅼ": "l",
-    "м": "m", "М": "m", "Μ": "m",
-    "п": "n", "ν": "v",
-    "о": "o", "О": "o", "ο": "o", "Ο": "o", "о": "o", "ө": "o",
-    "р": "p", "Р": "p", "ρ": "p", "Ρ": "p",
-    "ԛ": "q",
-    "г": "r",
-    "ѕ": "s", "Ѕ": "s",
-    "т": "t", "Т": "t", "τ": "t", "Τ": "t",
-    "у": "y", "У": "y", "γ": "y", "Υ": "y",
-    "х": "x", "Х": "x", "χ": "x", "Χ": "x",
-    "ᴢ": "z",
-}
-
-_LEET_MAP = str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a"})
+_BRAND_BUNDLE = load_brand_bundle()
+_PROTECTED_DOMAINS: Dict[str, str] = dict(_BRAND_BUNDLE.get("protected_domains", {}))  # type: ignore[arg-type]
+_PROTECTED_BRAND_LABELS: Dict[str, str] = {dom.split(".")[0]: dom for dom in _PROTECTED_DOMAINS}
+_URL_SHORTENERS: Set[str] = set(_BRAND_BUNDLE.get("url_shorteners", []))  # type: ignore[arg-type]
+_SUSPICIOUS_TLDS: Set[str] = set(_BRAND_BUNDLE.get("suspicious_tlds", []))  # type: ignore[arg-type]
+_AUTH_KEYWORDS: Set[str] = set(_BRAND_BUNDLE.get("auth_keywords", []))  # type: ignore[arg-type]
+_DEFAULT_PSL = OfflinePublicSuffixList.from_default()
 
 
 def _levenshtein(a: str, b: str) -> int:
@@ -158,41 +60,12 @@ def _shannon_entropy(value: str) -> float:
 
 
 def _extract_registrable_domain(host: str) -> str:
-    parts = [p for p in host.lower().strip(".").split(".") if p]
-    if len(parts) <= 2:
-        return ".".join(parts)
-    # Handle common two-part public suffixes (.co.uk, .com.au, .gov.uk)
-    if parts[-1] in {"uk", "au", "jp", "nz", "za"} and parts[-2] in {"co", "com", "gov", "org", "ac"} and len(parts) >= 3:
-        return ".".join(parts[-3:])
-    return ".".join(parts[-2:])
+    reg, _, _ = _DEFAULT_PSL.extract_registrable(host)
+    return reg
 
 
 def _skeleton_ascii(label: str) -> str:
-    normalized = unicodedata.normalize("NFKC", label)
-    out = []
-    for ch in normalized:
-        mapped = _CONFUSABLE_MAP.get(ch, ch)
-        out.append(mapped.lower())
-    skeleton = "".join(out).translate(_LEET_MAP)
-    skeleton = skeleton.replace("rn", "m").replace("vv", "w")
-    return skeleton
-
-
-def _has_mixed_scripts(value: str) -> bool:
-    scripts: Set[str] = set()
-    for ch in value:
-        if not ch.isalpha():
-            continue
-        name = unicodedata.name(ch, "")
-        if "LATIN" in name:
-            scripts.add("LATIN")
-        elif "CYRILLIC" in name:
-            scripts.add("CYRILLIC")
-        elif "GREEK" in name:
-            scripts.add("GREEK")
-        elif "ARMENIAN" in name:
-            scripts.add("ARMENIAN")
-    return len(scripts) > 1
+    return skeleton_ascii(label)
 
 
 def _is_official_domain(registrable_domain: str) -> bool:
@@ -203,7 +76,7 @@ class OfflineURLDetector(BaseDetector):
     """Analyzes URLs strictly offline for structural deception, homographs, and impersonation."""
 
     name = "offline_url_analyzer"
-    version = "1.0.0"
+    version = "2.0.0"
     supported_inputs = {
         InputType.URL,
         InputType.TEXT,
@@ -246,11 +119,10 @@ class OfflineURLDetector(BaseDetector):
         evidence: List[EvidenceItem],
         warnings: List[str],
     ) -> None:
-        url = refang_url(raw_url)
-        # Ensure scheme so urlparse extracts hostname reliably
-        parse_target = url if "://" in url or url.startswith(("javascript:", "data:", "vbscript:", "file:")) else f"https://{url}"
-        parsed = urlparse(parse_target)
-        scheme = (parsed.scheme or "").lower()
+        info = normalize_and_parse_url(raw_url, psl=_DEFAULT_PSL)
+        url = info.cleaned_url
+        parsed = urlparse(url if "://" in url or url.startswith(("javascript:", "data:", "vbscript:", "file:")) else f"https://{url}")
+        scheme = info.scheme
 
         def _add(
             ind_id: str,
@@ -261,6 +133,7 @@ class OfflineURLDetector(BaseDetector):
             explanation: str,
             action: str,
             snippet: str,
+            correlation_group: str = "url_structure",
         ) -> None:
             indicators.append(
                 Indicator(
@@ -272,6 +145,7 @@ class OfflineURLDetector(BaseDetector):
                     title=title,
                     explanation=explanation,
                     recommended_action=action,
+                    correlation_group=correlation_group,
                 )
             )
             evidence.append(
@@ -294,10 +168,11 @@ class OfflineURLDetector(BaseDetector):
                 "This link uses an executable or local-file URI scheme rather than a standard website address.",
                 "Never open or paste this link into your browser address bar.",
                 url,
+                correlation_group="dangerous_scheme",
             )
             return
 
-        # 2. Userinfo '@' deception (e.g. https://paypal.com@evil.xyz)
+        # 2. Userinfo '@' deception
         if "@" in parsed.netloc:
             _add(
                 "url_userinfo_deception",
@@ -308,16 +183,17 @@ class OfflineURLDetector(BaseDetector):
                 "The '@' symbol hides the real destination website after the '@', making a fake site look like a trusted domain before it.",
                 "Do not click this link; the text before '@' is not the website you would visit.",
                 parsed.netloc,
+                correlation_group="credential_harvest",
             )
 
-        host = (parsed.hostname or "").strip(".").lower()
+        host = info.raw_host
         if not host:
             warnings.append(f"Could not parse host from URL: {url[:80]}")
             return
 
-        # 3. Raw IP / private / loopback / cloud metadata IP checks
-        ip_info = classify_ip_host(host)
-        if ip_info.get("is_ip"):
+        # 3. Raw IP / private / loopback / cloud metadata / IPv4-mapped IPv6 checks
+        if info.is_ip:
+            ip_info = info.ip_info
             if ip_info.get("is_link_local_metadata") or ip_info.get("is_private_or_reserved"):
                 _add(
                     "url_private_or_metadata_ip",
@@ -328,6 +204,7 @@ class OfflineURLDetector(BaseDetector):
                     "Public websites do not normally send users to private network or metadata IP addresses.",
                     "Do not open this link.",
                     host,
+                    correlation_group="ip_host",
                 )
             else:
                 _add(
@@ -339,68 +216,51 @@ class OfflineURLDetector(BaseDetector):
                     "Legitimate banks and services use recognizable domain names rather than raw IP addresses.",
                     "Do not log in or enter payment details on a raw IP web address.",
                     host,
+                    correlation_group="ip_host",
                 )
             return
 
-        # 4. IDNA Punycode & Unicode Homograph Checks
-        decoded_host = host
-        has_punycode = "xn--" in host
-        if has_punycode:
-            try:
-                decoded_host = idna.decode(host)
-            except idna.IDNAError:
-                _add(
-                    "url_malformed_idn",
-                    ScamCategory.HOMOGRAPH_IMPERSONATION,
-                    Severity.HIGH,
-                    0.60,
-                    "Malformed internationalized domain name (IDN)",
-                    "The Punycode domain failed standard IDNA decoding.",
-                    "Avoid opening malformed web addresses.",
-                    host,
-                )
+        decoded_host = info.unicode_host
+        if info.idn_error:
+            _add(
+                "url_malformed_idn",
+                ScamCategory.HOMOGRAPH_IMPERSONATION,
+                Severity.HIGH,
+                0.60,
+                "Malformed internationalized domain name (IDN)",
+                "The Punycode domain failed standard IDNA decoding.",
+                "Avoid opening malformed web addresses.",
+                host,
+                correlation_group="homograph",
+            )
 
-        if has_punycode or any(ord(ch) > 127 for ch in decoded_host):
-            if _has_mixed_scripts(decoded_host) or any(ch in _CONFUSABLE_MAP for ch in decoded_host):
-                _add(
-                    "url_unicode_homograph",
-                    ScamCategory.HOMOGRAPH_IMPERSONATION,
-                    Severity.CRITICAL,
-                    0.82,
-                    "Lookalike Unicode characters (homograph attack) in domain",
-                    f"The domain '{decoded_host}' uses non-Latin or confusable characters to visually imitate a trusted brand.",
-                    "Do not visit this link or sign in; type the official domain manually.",
-                    f"{host} -> {decoded_host}",
-                )
-            elif has_punycode:
-                _add(
-                    "url_punycode_idn",
-                    ScamCategory.HOMOGRAPH_IMPERSONATION,
-                    Severity.MEDIUM,
-                    0.35,
-                    "Punycode internationalized domain detected",
-                    f"The domain uses Punycode ('{host}' -> '{decoded_host}'), which requires extra care to confirm it is not a lookalike.",
-                    "Verify the domain spelling carefully before trusting it.",
-                    f"{host} -> {decoded_host}",
-                )
+        # Only flag IDNs when mixed scripts are present (do NOT classify valid single-script IDNs as malicious)
+        if info.is_idn and info.has_mixed_scripts:
+            _add(
+                "url_unicode_homograph",
+                ScamCategory.HOMOGRAPH_IMPERSONATION,
+                Severity.CRITICAL,
+                0.82,
+                "Lookalike Unicode characters (homograph attack) in domain",
+                f"The domain '{decoded_host}' mixes character scripts to visually imitate a trusted brand.",
+                "Do not visit this link or sign in; type the official domain manually.",
+                f"{host} -> {decoded_host}",
+                correlation_group="homograph",
+            )
 
-        registrable = _extract_registrable_domain(decoded_host)
+        registrable = info.registrable_domain
         labels = [lbl for lbl in decoded_host.split(".") if lbl]
-        tld = labels[-1] if labels else ""
-
-        # Allow exact official protected domains to bypass impersonation/typosquatting alarms
+        tld = info.tld
         is_official = _is_official_domain(registrable)
+        reg_main_label = registrable.split(".")[0] if registrable else ""
 
-        if not is_official:
-            # 5. Confusable skeleton or edit-distance typosquatting against protected brands
-            reg_main_label = registrable.split(".")[0]
-            reg_skeleton = _skeleton_ascii(reg_main_label)
+        if not is_official and reg_main_label:
+            reg_skeleton = skeleton_ascii(reg_main_label)
             matched_typosquat = False
 
             for brand_label, official_dom in _PROTECTED_BRAND_LABELS.items():
                 brand_name = _PROTECTED_DOMAINS[official_dom]
                 if len(brand_label) < 4:
-                    # Short brands like 'irs' or 'ups' need exact skeleton or prefix match to avoid false positives
                     if reg_skeleton == brand_label and registrable != official_dom:
                         _add(
                             "url_brand_typosquat",
@@ -411,6 +271,7 @@ class OfflineURLDetector(BaseDetector):
                             f"'{registrable}' closely resembles official '{official_dom}' on a different domain.",
                             f"Use the real website '{official_dom}' instead.",
                             registrable,
+                            correlation_group="homograph",
                         )
                         matched_typosquat = True
                         break
@@ -427,10 +288,11 @@ class OfflineURLDetector(BaseDetector):
                         f"'{registrable}' mimics '{official_dom}' using character substitutions or an alternate domain suffix.",
                         f"Do not sign in; go directly to '{official_dom}'.",
                         registrable,
+                        correlation_group="homograph",
                     )
                     matched_typosquat = True
                     break
-                if 1 <= dist <= 1 or (len(brand_label) >= 7 and dist == 2):
+                if dist == 1 or (dist == 2 and (len(brand_label) >= 7 or (info.is_idn and len(brand_label) >= 6))):
                     _add(
                         "url_brand_typosquat",
                         ScamCategory.HOMOGRAPH_IMPERSONATION,
@@ -440,13 +302,13 @@ class OfflineURLDetector(BaseDetector):
                         f"'{registrable}' differs from '{official_dom}' by only {dist} character(s), a classic phishing trick.",
                         f"Check spelling carefully and navigate directly to '{official_dom}'.",
                         registrable,
+                        correlation_group="homograph",
                     )
                     matched_typosquat = True
                     break
 
-            # 6. Brand name embedded inside hyphenated domain or subdomain
             if not matched_typosquat:
-                host_skeleton = _skeleton_ascii(decoded_host)
+                host_skeleton = info.skeleton
                 for brand_label, official_dom in _PROTECTED_BRAND_LABELS.items():
                     if len(brand_label) < 4:
                         continue
@@ -461,10 +323,10 @@ class OfflineURLDetector(BaseDetector):
                             f"The web address includes '{brand_label}' inside '{decoded_host}', but the real owning domain is '{registrable}', not '{official_dom}'.",
                             f"Do not enter credentials; visit '{official_dom}' directly.",
                             decoded_host,
+                            correlation_group="brand_impersonation",
                         )
                         break
 
-        # 7. URL Shortener warning
         if registrable in _URL_SHORTENERS:
             _add(
                 "url_shortener_hidden_destination",
@@ -477,8 +339,7 @@ class OfflineURLDetector(BaseDetector):
                 url,
             )
 
-        # 8. Suspicious TLD paired with auth/payment keywords or deep subdomains
-        full_path_and_host = f"{decoded_host}{parsed.path}".lower()
+        full_path_and_host = f"{decoded_host}{info.path}".lower()
         has_auth_cue = any(kw in full_path_and_host for kw in _AUTH_KEYWORDS)
         if not is_official and tld in _SUSPICIOUS_TLDS:
             weight = 0.58 if has_auth_cue else 0.34
@@ -492,10 +353,9 @@ class OfflineURLDetector(BaseDetector):
                 f"The '.{tld}' domain suffix is frequently abused in short-lived phishing campaigns"
                 + (" alongside login/verification keywords." if has_auth_cue else "."),
                 "Verify the organization's real website independently.",
-                f"{decoded_host}{parsed.path[:60]}",
+                f"{decoded_host}{info.path[:60]}",
             )
 
-        # 9. Unencrypted HTTP on login/payment path
         if scheme == "http" and has_auth_cue:
             _add(
                 "url_insecure_http_auth",
@@ -508,7 +368,6 @@ class OfflineURLDetector(BaseDetector):
                 url,
             )
 
-        # 10. Excessive subdomain depth / length / non-standard port / double extension
         if len(labels) >= 5 or len(decoded_host) > 65:
             _add(
                 "url_excessive_subdomains",
@@ -521,19 +380,19 @@ class OfflineURLDetector(BaseDetector):
                 decoded_host,
             )
 
-        if parsed.port and parsed.port not in {80, 443}:
+        if info.port and info.port not in {80, 443}:
             _add(
                 "url_non_standard_port",
                 ScamCategory.SUSPICIOUS_URL,
                 Severity.MEDIUM,
                 0.42,
-                f"Non-standard web port (:{parsed.port})",
+                f"Non-standard web port (:{info.port})",
                 "Consumer websites rarely ask users to visit non-standard TCP ports.",
                 "Avoid opening links with unusual port numbers.",
-                f"{decoded_host}:{parsed.port}",
+                f"{decoded_host}:{info.port}",
             )
 
-        if re.search(r"\.(?:pdf|doc|docx|jpg|png)\.(?:exe|scr|bat|cmd|msi|vbs|js|apk)$", parsed.path, re.IGNORECASE):
+        if re.search(r"\.(?:pdf|doc|docx|jpg|png)\.(?:exe|scr|bat|cmd|msi|vbs|js|apk)$", info.path, re.IGNORECASE):
             _add(
                 "url_double_extension_payload",
                 ScamCategory.SUSPICIOUS_URL,
@@ -542,10 +401,10 @@ class OfflineURLDetector(BaseDetector):
                 "Disguised executable file download (double extension)",
                 "The URL path ends in a hidden executable extension disguised behind a document or image name.",
                 "Do not download or run this file.",
-                parsed.path,
+                info.path,
+                correlation_group="malware_delivery",
             )
 
-        # 11. High domain-label entropy (DGA / randomized phishing domain)
         if not is_official and len(reg_main_label) >= 14 and _shannon_entropy(reg_main_label) >= 3.65:
             _add(
                 "url_high_entropy_domain",

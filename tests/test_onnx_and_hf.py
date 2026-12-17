@@ -1,13 +1,13 @@
 """Tests for real ONNXProvider neural inference, SHA-256 tamper rejection, and HF local loading."""
 
+import importlib.util
+import os
 import shutil
 import sys
 import tempfile
 import types
 import unittest
 from pathlib import Path
-
-import torch
 
 from openscamdefense.core.models import RiskCategory
 from openscamdefense.core.pipeline import DetectionPipeline
@@ -16,8 +16,18 @@ from openscamdefense.providers.hf_provider import HFTransformersProvider
 from openscamdefense.providers.onnx_provider import ONNXProvider
 
 
+def _require_optional_ai() -> bool:
+    return os.environ.get("OSD_REQUIRE_OPTIONAL_AI", "").strip() == "1"
+
+
+def _has_module(name: str) -> bool:
+    return importlib.util.find_spec(name) is not None
+
+
 class TestONNXAndHFProviders(unittest.TestCase):
     def test_real_onnx_provider_inference_and_checksum_enforcement(self) -> None:
+        if not _has_module("onnxruntime") and not _require_optional_ai():
+            self.skipTest("optional [ml-onnx] dependency (onnxruntime) is not installed")
         provider = ONNXProvider()
         st = provider.status()
         self.assertTrue(st.available)
@@ -51,6 +61,8 @@ class TestONNXAndHFProviders(unittest.TestCase):
                 bad_provider.predict("test")
 
     def test_quantized_int8_onnx_variant_smaller_and_accurate(self) -> None:
+        if not _has_module("onnxruntime") and not _require_optional_ai():
+            self.skipTest("optional [ml-onnx] dependency (onnxruntime) is not installed")
         fp32 = ONNXProvider(variant="fp32")
         int8 = ONNXProvider(variant="int8")
         self.assertTrue(int8.status().available)
@@ -67,6 +79,35 @@ class TestONNXAndHFProviders(unittest.TestCase):
     def test_hf_provider_enforces_local_files_only_and_trust_remote_code_false(self) -> None:
         captured_calls = []
 
+        try:
+            import torch as _torch_mod
+        except ImportError:
+            _torch_mod = types.ModuleType("torch")
+            _torch_mod.tensor = lambda data: data
+            _torch_mod.no_grad = lambda: types.SimpleNamespace(
+                __enter__=lambda self=None: None, __exit__=lambda *a: None
+            )
+
+            class _FakeProbVec:
+                def __init__(self, probs):
+                    self._probs = probs
+
+                def __getitem__(self, idx):
+                    class _Scalar:
+                        def __init__(self, v):
+                            self._v = v
+
+                        def item(self):
+                            return float(self._v)
+
+                    return _Scalar(self._probs[idx])
+
+            class _FakeSoftMaxResult:
+                def __getitem__(self, idx):
+                    return _FakeProbVec([0.05, 0.95])
+
+            _torch_mod.softmax = lambda logits, dim=-1: _FakeSoftMaxResult()
+
         class _FakeTokenizer:
             @classmethod
             def from_pretrained(cls, model_id, **kwargs):
@@ -74,7 +115,7 @@ class TestONNXAndHFProviders(unittest.TestCase):
                 return cls()
 
             def __call__(self, text, **kwargs):
-                return {"input_ids": torch.tensor([[1, 2, 3]])}
+                return {"input_ids": _torch_mod.tensor([[1, 2, 3]])}
 
         class _FakeModel:
             @classmethod
@@ -86,14 +127,16 @@ class TestONNXAndHFProviders(unittest.TestCase):
                 return self
 
             def __call__(self, **kwargs):
-                return types.SimpleNamespace(logits=torch.tensor([[-1.0, 2.5]]))
+                return types.SimpleNamespace(logits=_torch_mod.tensor([[-1.0, 2.5]]))
 
         fake_tf = types.ModuleType("transformers")
         fake_tf.AutoTokenizer = _FakeTokenizer
         fake_tf.AutoModelForSequenceClassification = _FakeModel
 
-        orig_mod = sys.modules.get("transformers")
+        orig_tf = sys.modules.get("transformers")
+        orig_torch = sys.modules.get("torch")
         sys.modules["transformers"] = fake_tf
+        sys.modules["torch"] = _torch_mod
         try:
             hf = HFTransformersProvider(enabled=True, local_only=True, trust_remote_code=False)
             pred = hf.predict("Urgent: verify your bank login immediately.")
@@ -104,10 +147,14 @@ class TestONNXAndHFProviders(unittest.TestCase):
                 self.assertEqual(kwargs["trust_remote_code"], False)
                 self.assertEqual(kwargs["local_files_only"], True)
         finally:
-            if orig_mod is None:
+            if orig_tf is None:
                 sys.modules.pop("transformers", None)
             else:
-                sys.modules["transformers"] = orig_mod
+                sys.modules["transformers"] = orig_tf
+            if orig_torch is None:
+                sys.modules.pop("torch", None)
+            else:
+                sys.modules["torch"] = orig_torch
 
 
 if __name__ == "__main__":

@@ -2,25 +2,33 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "phase-*"]
   pull_request:
     branches: [main]
 
 jobs:
-  python-tests:
-    runs-on: ubuntu-latest
+  python-core-matrix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+        exclude:
+          - os: windows-latest
+            python-version: "3.11"
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Install package & SDK
+          python-version: ${{ matrix.python-version }}
+      - name: Install lightweight core package & SDK
         run: |
           python -m pip install -e .
           python -m pip install -e sdk/python
       - name: Run static security hygiene check
         run: python scripts/security_hygiene_check.py
-      - name: Run Python test suite
+      - name: Run Python core test suite
         run: python -m unittest discover -s tests -v
       - name: Validate dataset privacy & leakage
         run: python datasets/validate_dataset.py
@@ -30,20 +38,44 @@ jobs:
           openscamdefense benchmark --dataset benchmarks/datasets/synthetic_eval_v2.jsonl
           openscamdefense benchmark --dataset benchmarks/datasets/synthetic_eval_v3.jsonl
 
-  js-ts-and-web:
+  python-ai-integration:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package with optional CPU AI & OCR extras
+        run: |
+          python -m pip install -e ".[ml-onnx,ocr]"
+          python -m pip install -e sdk/python
+      - name: Run required optional-AI integration tests
+        env:
+          OSD_REQUIRE_OPTIONAL_AI: "1"
+        run: |
+          python -m unittest tests/test_onnx_and_hf.py tests/test_qr_and_image.py -v
+          python benchmarks/compare_providers.py
+
+  js-ts-web-and-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Verify compiled canonical JS rules are up to date
+        run: python rules/compile_js_bundle.py --check
       - name: Build and test TypeScript SDK
         run: |
           cd web && npm ci && cd ..
           ./web/node_modules/.bin/tsc -p sdk/typescript/tsconfig.json
           node --test sdk/typescript/test/client.test.mjs
-      - name: Test browser extension & static HF Space
+      - name: Test cross-platform golden rules, extension, and static HF Space
         run: |
+          node rules/tests/verify_js_golden.mjs
           node --test browser-extension/test/analyzer.test.mjs
           node --test huggingface/space-static/test/analyzer.test.mjs
       - name: Typecheck and build Web UI
@@ -51,3 +83,31 @@ jobs:
           cd web
           npx tsc --noEmit
           npm run build
+
+  wheel-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tooling and smoke-test clean wheel installation
+        run: |
+          python -m pip install build setuptools wheel
+          python scripts/smoke_test_wheel.py
+
+  docker-build-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API and Web Docker images
+        run: |
+          docker build -f deployment/Dockerfile.api -t openscamdefense-api:ci .
+          docker build -f deployment/Dockerfile.web -t openscamdefense-web:ci .
+      - name: Run API container smoke check
+        run: |
+          docker run -d --name osd-api-ci -p 127.0.0.1:18000:8000 openscamdefense-api:ci
+          sleep 5
+          curl -fsS http://127.0.0.1:18000/health
+          curl -fsS -X POST http://127.0.0.1:18000/api/v1/analyze/url -H "Content-Type: application/json" -d '{"url":"https://paypa1-security-verify.xyz"}' | grep -q "high\|critical"
+          docker rm -f osd-api-ci
