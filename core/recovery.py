@@ -19,7 +19,7 @@ class RecoveryPrivacyError(ValueError):
 
 
 class RecoveryScenario(str, Enum):
-    SHARED_PASSWORD = "shared_password"
+    SHARED_PASSWORD = "shared_password"  # nosec B105
     SHARED_OTP = "shared_otp"
     SENT_MONEY = "sent_money"
     SHARED_IDENTITY_DOCS = "shared_identity_docs"
