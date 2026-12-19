@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.0] - 2026-12-20 (Phases 6–10 — Global Open-Source Scam Protection Platform)
+
+### Added
+- **Human Safety & Education (`core/family.py`, `core/recovery.py`, `core/education.py`)**: Family Protection Mode (large text, voice warning playback, voluntary helper summaries, zero hidden surveillance), Guided Scam Recovery Assistant across all 8 scenarios with country-specific verified reporting resources & anti-secret guard, and local-only scam awareness quiz tracks (`general`, `elderly`, `school`, `employee`).
+- **Enterprise Fraud Protection & Multi-Tenant PostgreSQL (`core/enterprise.py`, `core/storage_postgres.py`)**: Multi-tenant organizations, SHA-256 supplier bank/IBAN baseline verifier (never auto-approves transfers), review queues, SSRF-guarded HMAC-SHA256 webhooks, `MultiTenantPostgresStore`, and live `postgres:16-alpine` CI job.
+- **Unified Local AI Model Manager (`providers/model_manager.py`)**: Automatic CPU/RAM/disk/GPU/CUDA/runtime/STT hardware detection, `LITE` / `STANDARD` / `ADVANCED` operating profiles, explicit download consent, approved-license gate, `trust_remote_code=False`, and SHA-256 verification.
+- **Accessible React Web Dashboard (`web/`)**: Added Conversation, Document, Threat Intel, Local Models, Family Mode, Recovery, Education, and Privacy/Settings views alongside Large Text, Dark Mode, High Contrast, RTL (`dir="rtl"`), offline badge, and neutral low-risk styling.
+- **Contributor Documentation**: Added `docs/COUNTRY_PACK_GUIDE.md`, `docs/MODEL_INTEGRATION_GUIDE.md`, and `docs/DATASET_CONTRIBUTION_GUIDE.md`.
+- **Phase 6–9 Highlights**: Hardened CI/CD, API auth/RBAC & encrypted SQLite, unified canonical `rules/` + offline PSL, multimodal conversation/voice/document/visual/specialized detection, `OpenScamIntel` Ed25519 federation & rollback protection, 13 country packs, 20 language/script tags, `OpenScamBench v1–v4`, `OpenScamGuard` 10-tool MCP server & LangGraph/SK adapters, opt-in real-time browser protection, mobile core, desktop core & Tauri v2 scaffold, and expanded Python/TS/Browser/`.NET 10` SDKs.
+
 ## [0.5.0] - 2026-12-17 (Phase 5 Quantized INT8, 14 Languages & UI Parity)
 
 ### Added

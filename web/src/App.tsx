@@ -14,10 +14,34 @@ import {
   type SystemInfoSnapshot,
 } from "./api/client";
 import { HistoryPanel } from "./components/HistoryPanel";
+import {
+  ConversationPanel,
+  DocumentPanel,
+  EducationPanel,
+  FamilyProtectionPanel,
+  LocalModelsPanel,
+  RecoveryAssistantPanel,
+  ThreatIntelPanel,
+} from "./components/Phase10Panels";
 import { RiskResultCard } from "./components/RiskResultCard";
 import type { AnalysisResult, HistorySummaryItem } from "./types/analysis";
 
-type ActiveTab = "text" | "url" | "combined" | "email" | "image" | "audio" | "history";
+type ActiveTab =
+  | "text"
+  | "url"
+  | "combined"
+  | "email"
+  | "image"
+  | "audio"
+  | "conversation"
+  | "document"
+  | "intel"
+  | "models"
+  | "family"
+  | "recovery"
+  | "education"
+  | "history"
+  | "settings";
 
 const SAFE_EXAMPLES = [
   {
@@ -73,6 +97,12 @@ export function App() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saveToHistory, setSaveToHistory] = useState(false);
   const [largeText, setLargeText] = useState(false);
+  const [highContrast, setHighContrast] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
+  const [rtlLayout, setRtlLayout] = useState(false);
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== "undefined" ? !navigator.onLine : false
+  );
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -99,6 +129,17 @@ export function App() {
       void loadHistory();
     }
   }, [activeTab, loadHistory]);
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     void fetchSystemInfo()
@@ -209,8 +250,17 @@ export function App() {
     }
   }
 
+  const shellClasses = [
+    "app-shell",
+    largeText ? "large-text" : "",
+    highContrast ? "high-contrast" : "",
+    darkMode ? "dark-mode" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className={largeText ? "app-shell large-text" : "app-shell"}>
+    <div className={shellClasses} dir={rtlLayout ? "rtl" : "ltr"}>
       <a className="skip-link" href="#main-content">
         Skip to checker
       </a>
@@ -218,19 +268,50 @@ export function App() {
       <header className="site-header">
         <div className="container header-inner">
           <div>
-            <h1>OpenScamDefense</h1>
+            <h1>
+              OpenScamDefense
+              <span className="offline-badge">
+                {isOffline ? "Offline" : "Local-First"}
+              </span>
+            </h1>
             <p className="tagline">
-              Check suspicious messages, links, emails, calls, and QR screenshots privately on your own device.
+              Check suspicious messages, links, emails, calls, documents, and QR screenshots privately on your own device.
             </p>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            aria-pressed={largeText}
-            onClick={() => setLargeText((prev) => !prev)}
-          >
-            {largeText ? "Standard Text Size" : "Larger Text Size"}
-          </button>
+          <div className="a11y-controls">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              aria-pressed={largeText}
+              onClick={() => setLargeText((prev) => !prev)}
+            >
+              {largeText ? "Standard Text Size" : "Larger Text Size"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              aria-pressed={darkMode}
+              onClick={() => setDarkMode((prev) => !prev)}
+            >
+              {darkMode ? "Light Mode" : "Dark Mode"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              aria-pressed={highContrast}
+              onClick={() => setHighContrast((prev) => !prev)}
+            >
+              {highContrast ? "Standard Contrast" : "High Contrast"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              aria-pressed={rtlLayout}
+              onClick={() => setRtlLayout((prev) => !prev)}
+            >
+              {rtlLayout ? "LTR" : "RTL"}
+            </button>
+          </div>
         </div>
         <div className="privacy-banner" role="note">
           <div className="container">
@@ -249,8 +330,16 @@ export function App() {
               ["email", "Check an Email"],
               ["image", "Scan Screenshot / QR"],
               ["audio", "Call / Voicemail"],
+              ["conversation", "Conversation"],
+              ["document", "Document"],
               ["combined", "Message + Link"],
+              ["intel", "Threat Intel"],
+              ["models", "Local Models"],
+              ["family", "Family Mode"],
+              ["recovery", "Recovery"],
+              ["education", "Education"],
               ["history", "Saved History"],
+              ["settings", "Privacy & Settings"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -269,7 +358,31 @@ export function App() {
           ))}
         </nav>
 
-        {activeTab !== "history" ? (
+        {activeTab === "conversation" ? (
+          <ConversationPanel />
+        ) : activeTab === "document" ? (
+          <DocumentPanel />
+        ) : activeTab === "intel" ? (
+          <ThreatIntelPanel />
+        ) : activeTab === "models" ? (
+          <LocalModelsPanel />
+        ) : activeTab === "family" ? (
+          <FamilyProtectionPanel />
+        ) : activeTab === "recovery" ? (
+          <RecoveryAssistantPanel />
+        ) : activeTab === "education" ? (
+          <EducationPanel />
+        ) : activeTab === "settings" ? (
+          <section className="panel">
+            <h2>Privacy &amp; Accessibility Controls</h2>
+            <ul>
+              <li>Local history saving is <strong>opt-in</strong> and unchecked by default.</li>
+              <li>Zero mandatory telemetry, accounts, or paid cloud AI APIs.</li>
+              <li>Low risk results never guarantee safety; heuristic scores are uncalibrated.</li>
+              <li>Use header toggles for Large Text, Dark Mode, High Contrast, and RTL layout.</li>
+            </ul>
+          </section>
+        ) : activeTab !== "history" ? (
           <section className="panel">
             <div className="examples-bar">
               <span className="muted">Try a safe synthetic example:</span>

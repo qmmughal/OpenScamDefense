@@ -73,10 +73,11 @@ jobs:
           cd web && npm ci && cd ..
           ./web/node_modules/.bin/tsc -p sdk/typescript/tsconfig.json
           node --test sdk/typescript/test/client.test.mjs
-      - name: Test cross-platform golden rules, extension, and static HF Space
+      - name: Test cross-platform golden rules, extension, mobile, and static HF Space
         run: |
           node rules/tests/verify_js_golden.mjs
-          node --test browser-extension/test/analyzer.test.mjs
+          node --test browser-extension/test/analyzer.test.mjs browser-extension/test/protection.test.mjs
+          node --test mobile/test/mobile_core.test.mjs
           node --test huggingface/space-static/test/analyzer.test.mjs
       - name: Typecheck and build Web UI
         run: |
@@ -120,3 +121,43 @@ jobs:
           fi
           curl -fsS -X POST http://127.0.0.1:18000/api/v1/analyze/url -H "Content-Type: application/json" -d '{"url":"https://paypa1-security-verify.xyz"}' | grep -q -E "high|critical"
           docker rm -f osd-api-ci
+
+  dotnet-sdk-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build and test .NET SDK
+        run: dotnet run --project sdk/dotnet/OpenScamDefense.Sdk.Tests
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: osd_test
+          POSTGRES_PASSWORD: osd_test_password
+          POSTGRES_DB: openscamdefense_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and psycopg binary driver
+        run: |
+          python -m pip install -e .
+          python -m pip install "psycopg[binary]>=3.1"
+      - name: Run live PostgreSQL multi-tenant persistence tests
+        env:
+          OSD_TEST_POSTGRES_DSN: "postgresql://osd_test:osd_test_password@127.0.0.1:5432/openscamdefense_test"
+        run: python -m unittest tests/test_postgres_live.py -v

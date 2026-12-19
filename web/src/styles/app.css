@@ -6,8 +6,8 @@
   --border: #d1d5db;
   --primary: #1d4ed8;
   --primary-hover: #1e40af;
-  --low-bg: #ecfdf5;
-  --low-fg: #065f46;
+  --low-bg: #eff6ff;
+  --low-fg: #1e3a8a;
   --mod-bg: #fffbeb;
   --mod-fg: #92400e;
   --high-bg: #fef2f2;
@@ -15,6 +15,58 @@
   --crit-bg: #fef2f2;
   --crit-fg: #7f1d1d;
   --focus: #2563eb;
+}
+
+.app-shell.dark-mode {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --text: #f8fafc;
+  --muted: #cbd5e1;
+  --border: #334155;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --low-bg: #1e3a8a;
+  --low-fg: #dbeafe;
+  --mod-bg: #78350f;
+  --mod-fg: #fef3c7;
+  --high-bg: #7f1d1d;
+  --high-fg: #fee2e2;
+  --crit-bg: #450a0a;
+  --crit-fg: #fecaca;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app-shell.high-contrast {
+  --bg: #000000;
+  --surface: #000000;
+  --text: #ffffff;
+  --muted: #facc15;
+  --border: #ffffff;
+  --primary: #facc15;
+  --primary-hover: #eab308;
+  background: #000000;
+  color: #ffffff;
+}
+
+.app-shell.high-contrast .btn-primary {
+  color: #000000;
+}
+
+.a11y-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.offline-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  background: #334155;
+  color: #f8fafc;
 }
 
 * {

@@ -38,12 +38,21 @@ from openscamdefense.core.community import (
     ModerationError,
 )
 from openscamdefense.core.country_packs import CountryPackRegistry
+from openscamdefense.core.education import EducationModuleService, SQLiteEducationProgressStore
+from openscamdefense.core.enterprise import EnterpriseStore, SupplierInvoiceVerifier
+from openscamdefense.core.family import simplify_risk_for_family
 from openscamdefense.core.models import (
     AnalysisRequest,
     AnalysisResult,
     HistorySummaryItem,
 )
 from openscamdefense.core.pipeline import DetectionPipeline
+from openscamdefense.core.recovery import (
+    RecoveryPrivacyError,
+    RecoveryScenario,
+    format_incident_summary_markdown,
+    generate_recovery_plan,
+)
 from openscamdefense.core.security import InputValidationError, validate_analysis_id
 from openscamdefense.core.storage import SQLiteAnalysisStore
 from openscamdefense.detectors.conversation import (
@@ -73,6 +82,7 @@ from openscamdefense.providers.audio import MAX_VOICE_BYTES, VoiceValidationErro
 from openscamdefense.providers.stt import ConsentRequiredError, discover_local_stt_backends
 from openscamdefense.providers.hf_provider import HFTransformersProvider
 from openscamdefense.providers.local_statistical import LocalStatisticalProvider
+from openscamdefense.providers.model_manager import LocalModelManager
 from openscamdefense.providers.ollama_provider import OllamaProvider
 from openscamdefense.providers.onnx_provider import ONNXProvider
 from openscamdefense.providers.registry import ModelRegistry
@@ -156,6 +166,49 @@ class IntelAppealSubmitPayload(BaseModel):
 class IntelAppealResolvePayload(BaseModel):
     decision: Literal["upheld_revoke", "rejected"]
     resolution_notes: str = Field(default="", max_length=300)
+
+
+class FamilySimplifyPayload(BaseModel):
+    text: Optional[str] = Field(default=None, max_length=50_000)
+    url: Optional[str] = Field(default=None, max_length=2048)
+    language_hint: Optional[str] = None
+
+
+class RecoveryPlanPayload(BaseModel):
+    scenario: str = Field(..., min_length=3, max_length=64)
+    country_code: Optional[str] = Field(default=None, max_length=8)
+    notes: str = Field(default="", max_length=2000)
+
+
+class EducationGradePayload(BaseModel):
+    exercise_id: str = Field(..., min_length=2, max_length=64)
+    selected_index: int = Field(..., ge=0, le=10)
+
+
+class EnterpriseSupplierPayload(BaseModel):
+    org_id: str = Field(..., min_length=2, max_length=80)
+    supplier_name: str = Field(..., min_length=2, max_length=120)
+    verified_domain: str = Field(..., min_length=3, max_length=255)
+    bank_account_or_iban: str = Field(..., min_length=4, max_length=64)
+    currency: str = Field(default="USD", max_length=10)
+    typical_max_amount: float = Field(default=25_000.0, ge=0.0)
+    verified_callback_phone: Optional[str] = Field(default=None, max_length=40)
+
+
+class EnterpriseInvoiceVerifyPayload(BaseModel):
+    org_id: str = Field(..., min_length=2, max_length=80)
+    supplier_id: str = Field(..., min_length=2, max_length=80)
+    bank_account_or_iban: str = Field(..., min_length=4, max_length=64)
+    amount: float = Field(..., ge=0.0)
+    currency: str = Field(default="USD", max_length=10)
+    sender_domain: str = Field(..., min_length=2, max_length=255)
+    invoice_text: str = Field(default="", max_length=10_000)
+
+
+class EnterpriseReviewResolvePayload(BaseModel):
+    org_id: str = Field(..., min_length=2, max_length=80)
+    decision: Literal["approved", "blocked"]
+    notes: str = Field(default="", max_length=300)
 
 
 def _format_markdown_report(result: AnalysisResult) -> str:
@@ -272,8 +325,15 @@ def create_app(
     intel_db = LocalIntelDB(db_path=resolved_intel_db_path)
     intel_keyring = TrustedKeyring()
     country_registry = CountryPackRegistry.load()
+    enterprise_db_path = Path(db_path).parent / "enterprise.db" if db_path is not None else None
+    enterprise_store = EnterpriseStore(db_path=enterprise_db_path)
+    invoice_verifier = SupplierInvoiceVerifier(store=enterprise_store)
+    education_service = EducationModuleService()
+    education_db_path = Path(db_path).parent / "education_progress.db" if db_path is not None else None
+    education_progress = SQLiteEducationProgressStore(db_path=education_db_path)
     pipeline = DetectionPipeline(store=store, intel_db=intel_db)
     registry = ModelRegistry()
+    model_manager = LocalModelManager(registry=registry)
     active_auth = auth_config if auth_config is not None else AuthConfig.from_env()
     audit = audit_logger if audit_logger is not None else SecurityAuditLogger()
     guard_gateway = OpenScamGuardGateway(pipeline=pipeline, intel_db=intel_db, audit_logger=audit)
@@ -303,6 +363,8 @@ def create_app(
     app.state.intel_db = intel_db
     app.state.intel_keyring = intel_keyring
     app.state.country_registry = country_registry
+    app.state.enterprise_store = enterprise_store
+    app.state.model_manager = model_manager
 
     cors_env = os.environ.get("OSD_CORS_ORIGINS", "")
     allowed_origins = (
@@ -1127,6 +1189,165 @@ def create_app(
             return guard_gateway.call_tool(tool_name=tool_name, arguments=arguments)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/family/simplify", tags=["family"])
+    def family_simplify_route(payload: FamilySimplifyPayload) -> Dict[str, object]:
+        if not payload.text and not payload.url:
+            raise HTTPException(status_code=422, detail="Provide text or url to simplify.")
+        res = pipeline.analyze(
+            AnalysisRequest(
+                text=payload.text,
+                url=payload.url,
+                language_hint=payload.language_hint,
+                save_to_history=False,
+            )
+        )
+        return simplify_risk_for_family(res)
+
+    @app.get("/api/v1/recovery/scenarios", tags=["recovery"])
+    def list_recovery_scenarios() -> Dict[str, object]:
+        return {"scenarios": [s.value for s in RecoveryScenario]}
+
+    @app.post("/api/v1/recovery/plan", tags=["recovery"])
+    def create_recovery_plan_route(payload: RecoveryPlanPayload) -> Dict[str, object]:
+        try:
+            plan = generate_recovery_plan(
+                scenario=payload.scenario,
+                country_code=payload.country_code,
+                notes=payload.notes,
+            )
+        except (RecoveryPrivacyError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        data = json.loads(plan.model_dump_json())
+        data["markdown_summary"] = format_incident_summary_markdown(plan)
+        return data
+
+    @app.get("/api/v1/education/modules", tags=["education"])
+    def list_education_modules(track: Optional[str] = Query(default=None)) -> Dict[str, object]:
+        exercises = education_service.list_exercises(track=track)
+        return {
+            "count": len(exercises),
+            "modules": [
+                {
+                    "exercise_id": ex.exercise_id,
+                    "track": ex.track,
+                    "title": ex.title,
+                    "prompt_excerpt": ex.prompt_excerpt,
+                    "options": ex.options,
+                }
+                for ex in exercises
+            ],
+            "progress": education_progress.get_progress(),
+        }
+
+    @app.post("/api/v1/education/grade", tags=["education"])
+    def grade_education_route(payload: EducationGradePayload) -> Dict[str, object]:
+        try:
+            graded = education_service.evaluate_answer(
+                exercise_id=payload.exercise_id,
+                selected_index=payload.selected_index,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        education_progress.record_attempt(
+            exercise_id=str(graded["exercise_id"]),
+            track=str(graded["track"]),
+            correct=bool(graded["correct"]),
+        )
+        graded["progress"] = education_progress.get_progress()
+        return graded
+
+    @app.get("/api/v1/models/hardware", tags=["models"])
+    def get_hardware_capabilities() -> Dict[str, object]:
+        return json.loads(model_manager.hardware_snapshot().model_dump_json())
+
+    @app.get("/api/v1/models/profiles", tags=["models"])
+    def get_model_profiles() -> Dict[str, object]:
+        hw = model_manager.hardware_snapshot()
+        return {
+            "recommended_profile": hw.recommended_profile.value,
+            "profiles": [
+                {
+                    **json.loads(spec.model_dump_json()),
+                    "compatible_models": model_manager.select_models_for_profile(spec.profile, hw),
+                }
+                for spec in model_manager.list_profiles()
+            ],
+        }
+
+    @app.post("/api/v1/enterprise/suppliers", tags=["enterprise"])
+    def register_enterprise_supplier(
+        payload: EnterpriseSupplierPayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ADMIN])
+        sup = enterprise_store.register_supplier(
+            org_id=payload.org_id,
+            supplier_name=payload.supplier_name,
+            verified_domain=payload.verified_domain,
+            bank_account_or_iban=payload.bank_account_or_iban,
+            currency=payload.currency,
+            typical_max_amount=payload.typical_max_amount,
+            verified_callback_phone=payload.verified_callback_phone,
+        )
+        return json.loads(sup.model_dump_json())
+
+    @app.post("/api/v1/enterprise/verify-invoice", tags=["enterprise"])
+    def verify_enterprise_invoice(
+        payload: EnterpriseInvoiceVerifyPayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        try:
+            res = invoice_verifier.verify_invoice_payment(
+                org_id=payload.org_id,
+                supplier_id=payload.supplier_id,
+                bank_account_or_iban=payload.bank_account_or_iban,
+                amount=payload.amount,
+                currency=payload.currency,
+                sender_domain=payload.sender_domain,
+                invoice_text=payload.invoice_text,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return json.loads(res.model_dump_json())
+
+    @app.get("/api/v1/enterprise/reviews", tags=["enterprise"])
+    def list_enterprise_reviews(
+        request: Request,
+        org_id: str = Query(..., min_length=2, max_length=80),
+        status: Optional[str] = Query(default=None),
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        items = enterprise_store.list_reviews(org_id=org_id, status=status)
+        return {"count": len(items), "reviews": [json.loads(i.model_dump_json()) for i in items]}
+
+    @app.post("/api/v1/enterprise/reviews/{review_id}/resolve", tags=["enterprise"])
+    def resolve_enterprise_review(
+        review_id: str,
+        payload: EnterpriseReviewResolvePayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.MODERATOR])
+        try:
+            updated = enterprise_store.resolve_review(
+                org_id=payload.org_id,
+                review_id=review_id,
+                reviewer_id=principal.subject,
+                decision=payload.decision,
+                notes=payload.notes,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return json.loads(updated.model_dump_json())
 
     return app
 

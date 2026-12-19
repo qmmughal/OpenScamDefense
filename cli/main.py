@@ -485,5 +485,60 @@ def mcp_serve_cmd() -> None:
     OpenScamGuardMCPServer().serve_stdio()
 
 
+@main.command("recovery")
+@click.option("--scenario", required=True, help="Scenario (e.g., shared_otp, sent_money, cryptocurrency_fraud).")
+@click.option("--country", default=None, help="Optional country code (e.g., PK, US, UK, IN).")
+@click.option("--json", "as_json", is_flag=True, help="Output JSON.")
+def recovery_cmd(scenario: str, country: Optional[str], as_json: bool) -> None:
+    """Generate a guided post-incident recovery plan (never collects passwords/OTPs)."""
+    from openscamdefense.core.recovery import format_incident_summary_markdown, generate_recovery_plan
+
+    try:
+        plan = generate_recovery_plan(scenario=scenario, country_code=country)
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if as_json:
+        click.echo(plan.model_dump_json(indent=2))
+        return
+    console.print(format_incident_summary_markdown(plan))
+
+
+@main.command("hardware-profile")
+@click.option("--json", "as_json", is_flag=True, help="Output JSON.")
+def hardware_profile_cmd(as_json: bool) -> None:
+    """Detect CPU, RAM, GPU, disk, and recommended local AI operating profile."""
+    from openscamdefense.providers.model_manager import LocalModelManager
+
+    hw = LocalModelManager().hardware_snapshot()
+    if as_json:
+        click.echo(hw.model_dump_json(indent=2))
+        return
+    console.print(
+        f"CPU={hw.cpu_count} | RAM={hw.available_ram_gb}/{hw.total_ram_gb} GB | "
+        f"Free Disk={hw.free_disk_gb} GB | Accelerator={hw.accelerator}"
+    )
+    console.print(f"Recommended Profile: [bold]{hw.recommended_profile.value.upper()}[/bold]")
+
+
+@main.command("education")
+@click.option("--track", default="all", help="Track filter: all, general, elderly, school, employee.")
+@click.option("--json", "as_json", is_flag=True, help="Output JSON.")
+def education_cmd(track: str, as_json: bool) -> None:
+    """List sanitized scam-awareness training exercises."""
+    from openscamdefense.core.education import EducationModuleService
+
+    items = EducationModuleService().list_exercises(track=track)
+    if as_json:
+        click.echo(json.dumps([i.model_dump() for i in items], indent=2))
+        return
+    table = Table(title=f"OpenScamDefense Education ({track})")
+    table.add_column("ID")
+    table.add_column("Track")
+    table.add_column("Title")
+    for ex in items:
+        table.add_row(ex.exercise_id, ex.track, ex.title)
+    console.print(table)
+
+
 if __name__ == "__main__":
     main()

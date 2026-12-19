@@ -42,7 +42,7 @@ ai-scam-detector/
 └── .github/               # Issue templates, PR template, CI matrix, Security Gate & Release workflows
 ```
 
-*(Updated through Phase 9: OpenScamGuard MCP security gateway, opt-in browser protection, mobile/desktop cores, and Python/TS/Browser/.NET SDK ecosystem.)*
+*(Updated through Phase 10 (`v1.0.0`): OpenScamFamily, OpenScamRecover, Education Platform, Enterprise supplier verification & MultiTenantPostgresStore, Unified LocalModelManager, and full accessible React dashboard.)*
 
 ---
 

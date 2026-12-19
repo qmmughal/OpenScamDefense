@@ -144,3 +144,174 @@ export async function fetchSystemInfo(): Promise<SystemInfoSnapshot> {
     models: await handleResponse(modResp),
   };
 }
+
+export interface ConversationResult {
+  conversation_id: string;
+  message_count: number;
+  detected_channel: string;
+  risk_category: string;
+  risk_score: number;
+  summary: string;
+  detected_patterns: Array<{ title: string; severity: string; explanation: string }>;
+  recommended_actions: string[];
+}
+
+export async function analyzeConversation(
+  conversationText: string,
+  saveToHistory = false
+): Promise<ConversationResult> {
+  const resp = await fetch(`${API_BASE}/api/v1/analyze/conversation`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ conversation_text: conversationText, save_to_history: saveToHistory }),
+  });
+  return handleResponse<ConversationResult>(resp);
+}
+
+export interface DocumentResult {
+  analysis_id: string;
+  file_type: string;
+  risk_category: string;
+  risk_score: number;
+  summary: string;
+  indicators: Array<{ title: string; severity: string; explanation: string }>;
+  recommended_actions: string[];
+}
+
+export async function analyzeDocument(file: File): Promise<DocumentResult> {
+  const form = new FormData();
+  form.append("file", file);
+  const resp = await fetch(`${API_BASE}/api/v1/analyze/document`, {
+    method: "POST",
+    body: form,
+  });
+  return handleResponse<DocumentResult>(resp);
+}
+
+export async function lookupIntel(
+  value: string
+): Promise<{ count: number; matches: Array<{ indicator_id: string; indicator_type: string; value: string; confidence: number }> }> {
+  const resp = await fetch(`${API_BASE}/api/v1/intel/lookup?value=${encodeURIComponent(value)}`);
+  return handleResponse(resp);
+}
+
+export async function listCountries(): Promise<{
+  count: number;
+  countries: Array<{ country_code: string; country_name: string; languages: string[]; rule_count: number }>;
+}> {
+  const resp = await fetch(`${API_BASE}/api/v1/countries`);
+  return handleResponse(resp);
+}
+
+export interface HardwareProfileSnapshot {
+  cpu_count: number;
+  total_ram_gb: number;
+  available_ram_gb: number;
+  free_disk_gb: number;
+  accelerator: string;
+  recommended_profile: string;
+  installed_runtimes: Record<string, boolean>;
+}
+
+export async function fetchHardwareProfile(): Promise<HardwareProfileSnapshot> {
+  const resp = await fetch(`${API_BASE}/api/v1/models/hardware`);
+  return handleResponse<HardwareProfileSnapshot>(resp);
+}
+
+export interface ModelProfilesResponse {
+  recommended_profile: string;
+  profiles: Array<{ profile: string; title: string; max_ram_budget_gb: number; enabled_capabilities: string[] }>;
+}
+
+export async function fetchModelProfiles(): Promise<ModelProfilesResponse> {
+  const resp = await fetch(`${API_BASE}/api/v1/models/profiles`);
+  return handleResponse<ModelProfilesResponse>(resp);
+}
+
+export interface FamilySimplifiedResult {
+  analysis_id: string;
+  risk_category: string;
+  headline: string;
+  plain_summary: string;
+  simple_reasons: string[];
+  emergency_steps: string[];
+  speech_text: string;
+  disclaimer: string;
+}
+
+export async function simplifyForFamily(payload: {
+  text?: string;
+  url?: string;
+}): Promise<FamilySimplifiedResult> {
+  const resp = await fetch(`${API_BASE}/api/v1/family/simplify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<FamilySimplifiedResult>(resp);
+}
+
+export interface RecoveryPlanResult {
+  incident_id: string;
+  scenario: string;
+  country_code?: string | null;
+  immediate_actions: string[];
+  account_and_bank_steps: string[];
+  evidence_preservation_steps: string[];
+  reporting_resources: Array<{ name: string; contact: string; url: string }>;
+  fund_recovery_disclaimer: string;
+  markdown_summary: string;
+}
+
+export async function generateRecoveryPlan(
+  scenario: string,
+  countryCode?: string,
+  notes = ""
+): Promise<RecoveryPlanResult> {
+  const resp = await fetch(`${API_BASE}/api/v1/recovery/plan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scenario, country_code: countryCode || null, notes }),
+  });
+  return handleResponse<RecoveryPlanResult>(resp);
+}
+
+export interface EducationModuleItem {
+  exercise_id: string;
+  track: string;
+  title: string;
+  prompt_excerpt: string;
+  options: string[];
+}
+
+export interface EducationProgressSnapshot {
+  completed: number;
+  correct_count: number;
+}
+
+export async function fetchEducationModules(track = "all"): Promise<{
+  count: number;
+  modules: EducationModuleItem[];
+  progress: EducationProgressSnapshot;
+}> {
+  const resp = await fetch(`${API_BASE}/api/v1/education/modules?track=${encodeURIComponent(track)}`);
+  return handleResponse(resp);
+}
+
+export async function gradeEducationAnswer(
+  exerciseId: string,
+  selectedIndex: number
+): Promise<{
+  exercise_id: string;
+  correct: boolean;
+  correct_index: number;
+  explanation: string;
+  progress: EducationProgressSnapshot;
+}> {
+  const resp = await fetch(`${API_BASE}/api/v1/education/grade`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ exercise_id: exerciseId, selected_index: selectedIndex }),
+  });
+  return handleResponse(resp);
+}

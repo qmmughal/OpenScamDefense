@@ -49,3 +49,11 @@
 - [x] Browser extension shield icons (`16`/`48`/`128` PNG), `"short_name"`, and store promotional screenshot
 - [x] Static secret-hygiene scanner (`scripts/security_hygiene_check.py`), security CI, and tag-triggered release workflow (`.github/workflows/release.yml`)
 - [x] Live distributions published across GitHub (`qmmughal/OpenScamDefense`), PyPI (`openscamdefense`, `openscamdefense-sdk`), npm (`@qmmughal/openscamdefense-sdk`), and Hugging Face (`OpenScamDefense` Space, `openscamdefense-model`, `openscamdefense-datasets`)
+
+## Phase 6–10 — Global Open-Source Platform (`v1.0.0` Ready Locally)
+
+- [x] **Phase 6 (`v0.6.0`):** CI/CD matrix, Vite `^6.4.6`, Docker/Trivy hardening, CycloneDX SBOM, API auth/RBAC/Fernet SQLite, canonical `rules/` + offline PSL + Ed25519 rule signing, correlation-damped scoring & policy profiles
+- [x] **Phase 7 (`v0.7.0`):** Conversation-level scam intelligence, voice/STT shield with consent gates, isolated PDF/DOCX/XLSX fraud parser, visual phishing fusion, and specialized fraud modules + EVM calldata inspector
+- [x] **Phase 8 (`v0.8.0`):** `OpenScamIntel` federated Ed25519 threat intel with rollback protection & appeals, 13 country packs, 20 language/script tags, and `OpenScamBench v4` leaderboard (`PR-AUC`, `Brier`, `ECE`)
+- [x] **Phase 9 (`v0.9.0`):** `OpenScamGuard` 10-tool MCP stdio server & LangGraph/SK adapters, opt-in browser real-time protection, mobile core, desktop core & Tauri v2 scaffold, and Python/TS/Browser/`.NET 10` SDKs
+- [x] **Phase 10 (`v1.0.0`):** Family Protection Mode (zero surveillance), Guided Scam Recovery Assistant (8 scenarios), local Education quizzes, Enterprise supplier invoice verifier & multi-tenant PostgreSQL CI, Unified Local Model Manager (`LITE`/`STANDARD`/`ADVANCED`), accessible React dashboard (Large Text, Dark Mode, High Contrast, RTL, Voice Warnings), and contributor guides
