@@ -21,7 +21,67 @@ body {
 .app-shell.large-text { font-size: 20px; }
 .app-shell.large-text input,
 .app-shell.large-text textarea,
+.app-shell.large-text select,
 .app-shell.large-text button { font-size: 19px; }
+
+.app-shell.dark-mode {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --text: #f8fafc;
+  --muted: #cbd5e1;
+  --border: #334155;
+  --primary: #3b82f6;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app-shell.high-contrast {
+  --bg: #000000;
+  --surface: #000000;
+  --text: #ffffff;
+  --muted: #facc15;
+  --border: #ffffff;
+  --primary: #facc15;
+  background: #000000;
+  color: #ffffff;
+}
+.app-shell.high-contrast .btn-primary { color: #000000; }
+
+.ver-pill {
+  font-size: 0.85rem;
+  background: #2563eb;
+  color: #fff;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+.a11y-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 1rem; }
+.tab {
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.45rem 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.subcard {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.85rem;
+  margin-top: 0.9rem;
+}
+.field select {
+  width: 100%;
+  padding: 0.65rem;
+  border: 2px solid #9ca3af;
+  border-radius: 8px;
+  font-size: 1rem;
+  background: var(--surface);
+  color: var(--text);
+}
 
 .container { max-width: 900px; margin: 0 auto; padding: 0 1rem; }
 
@@ -118,7 +178,7 @@ body {
   font-weight: 700;
   font-size: 0.85rem;
 }
-.badge-low { background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; }
+.badge-low { background: #eff6ff; color: #1e3a8a; border: 1px solid #93c5fd; }
 .badge-moderate { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
 .badge-high { background: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; }
 .badge-critical { background: #7f1d1d; color: #ffffff; }

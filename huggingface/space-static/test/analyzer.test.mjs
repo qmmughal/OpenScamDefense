@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeInput } from "../analyzer.js";
+import {
+  COUNTRY_PACKS,
+  EDUCATION_QUIZ_LOCAL,
+  analyzeConversationLocal,
+  evaluateAgentActionLocal,
+  generateRecoveryPlanLocal,
+  gradeQuizLocal,
+  matchCountryPacksLocal,
+  simplifyForFamilyLocal,
+} from "../v1_modules.js";
 
 test("static Space analyzer flags phishing text, typosquat URLs, and prompt injection", () => {
   const phishing = analyzeInput({
@@ -53,4 +63,43 @@ test("static Space analyzer detects BEC wire changes, voicemail scripts, and CJK
     const res = analyzeInput({ text: sample });
     assert.ok(["high", "critical"].includes(res.riskCategory), `Failed to flag: ${sample}`);
   }
+});
+
+test("v1.0.0 Space modules: conversation, 13 country packs, family mode, recovery, quiz, and agent guard", () => {
+  const conv = analyzeConversationLocal(
+    "Keep this secret from your family.\nStuck at the airport emergency clinic, send gift card urgently."
+  );
+  assert.ok(["high", "critical"].includes(conv.riskCategory));
+  assert.ok(conv.patterns.length >= 2);
+
+  assert.equal(COUNTRY_PACKS.length, 13);
+  const pkHit = matchCountryPacksLocal(
+    "BISP 8171 alert: send Easypaisa MPIN and registration fee.",
+    "PK"
+  );
+  assert.ok(pkHit.hits.length >= 1);
+
+  const fam = simplifyForFamilyLocal(
+    analyzeInput({ text: "URGENT: buy Apple gift card and send OTP now." })
+  );
+  assert.ok(fam.headline.includes("STOP"));
+  assert.ok(fam.speechText.includes("OpenScamDefense family alert"));
+
+  const plan = generateRecoveryPlanLocal("shared_otp", "PK");
+  assert.ok(plan.immediateSteps.length >= 2);
+  assert.ok(plan.reportingResources.length >= 1);
+  assert.throws(() => generateRecoveryPlanLocal("shared_password", "US", "password=MySecret123"));
+
+  assert.ok(EDUCATION_QUIZ_LOCAL.length >= 4);
+  assert.equal(gradeQuizLocal("edu_emp_1", 1).correct, true);
+
+  const gated = evaluateAgentActionLocal("fund_transfer", "Pay invoice 100 USD", false);
+  assert.equal(gated.decision, "require_approval");
+  const blocked = evaluateAgentActionLocal(
+    "send_external_message",
+    "My 24-word seed phrase is alpha bravo",
+    true
+  );
+  assert.equal(blocked.decision, "block");
+  assert.equal(blocked.sensitiveDetected, true);
 });

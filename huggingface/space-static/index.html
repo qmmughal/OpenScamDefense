@@ -5,54 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="OpenScamDefense browser-local scam and phishing link checker. Inspect suspicious SMS, emails, and URLs client-side with zero uploads and zero automatic link visits."
+      content="OpenScamDefense v1.0.0 browser-local scam, phishing URL, conversation, country pack, family safety, recovery, education, and AI agent guard playground. Zero uploads."
     />
     <meta
       name="keywords"
-      content="scam detector, phishing url checker, anti-phishing, smishing, typosquatting, homograph attack, open source scam defense, explainable ai, privacy preserving"
+      content="scam detector, phishing url checker, anti-phishing, smishing, homograph attack, open source scam defense, mcp security, family safety, explainable ai, privacy preserving"
     />
     <meta name="robots" content="index, follow" />
-    <meta property="og:title" content="OpenScamDefense — Browser-Local Scam &amp; Link Checker" />
+    <meta property="og:title" content="OpenScamDefense v1.0.0 — Browser-Local Scam Protection Suite" />
     <meta
       property="og:description"
       content="Free, open-source scam &amp; phishing triage running 100% locally inside your browser."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://huggingface.co/spaces/qmmughal/OpenScamDefense" />
-    <title>OpenScamDefense — Browser-Local Scam &amp; Link Checker</title>
+    <title>OpenScamDefense v1.0.0 — Browser-Local Scam Protection Suite</title>
     <link rel="stylesheet" href="styles.css" />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "OpenScamDefense",
-        "applicationCategory": "SecurityApplication",
-        "operatingSystem": "Web",
-        "license": "https://opensource.org/licenses/Apache-2.0",
-        "url": "https://huggingface.co/spaces/qmmughal/OpenScamDefense",
-        "sameAs": "https://github.com/qmmughal/OpenScamDefense",
-        "description": "100% client-side, privacy-preserving scam and phishing URL analyzer running locally in the browser.",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        }
-      }
-    </script>
   </head>
   <body>
-    <div id="shell" class="app-shell">
+    <div id="shell" class="app-shell" dir="ltr">
       <header class="site-header">
         <div class="container header-inner">
           <div>
-            <h1>OpenScamDefense</h1>
+            <h1>OpenScamDefense <span class="ver-pill">v1.0.0</span></h1>
             <p class="tagline">
-              Free, open-source scam &amp; link triage running 100% locally inside your browser.
+              100% browser-local scam protection: 20 languages, 13 country packs, family mode, recovery, quiz &amp; AI agent guard.
             </p>
           </div>
-          <button id="large-text-btn" type="button" class="btn btn-secondary" aria-pressed="false">
-            Larger Text Size
-          </button>
+          <div class="a11y-row">
+            <button id="large-text-btn" type="button" class="btn btn-secondary" aria-pressed="false">Larger Text</button>
+            <button id="dark-mode-btn" type="button" class="btn btn-secondary" aria-pressed="false">Dark Mode</button>
+            <button id="contrast-btn" type="button" class="btn btn-secondary" aria-pressed="false">High Contrast</button>
+            <button id="rtl-btn" type="button" class="btn btn-secondary" aria-pressed="false">RTL</button>
+          </div>
         </div>
         <div class="privacy-banner" role="note">
           <div class="container">
@@ -63,49 +48,37 @@
       </header>
 
       <main class="container main-content">
-        <section class="panel">
+        <nav class="tabs" role="tablist" aria-label="OpenScamDefense modules">
+          <button type="button" role="tab" class="tab active" data-tab="scan" aria-selected="true">Message / URL</button>
+          <button type="button" role="tab" class="tab" data-tab="conversation" aria-selected="false">Conversation</button>
+          <button type="button" role="tab" class="tab" data-tab="countries" aria-selected="false">Country Packs (13)</button>
+          <button type="button" role="tab" class="tab" data-tab="family" aria-selected="false">Family Mode</button>
+          <button type="button" role="tab" class="tab" data-tab="recovery" aria-selected="false">Recovery (8)</button>
+          <button type="button" role="tab" class="tab" data-tab="education" aria-selected="false">Education Quiz</button>
+          <button type="button" role="tab" class="tab" data-tab="guard" aria-selected="false">AI Agent Guard</button>
+        </nav>
+
+        <section id="tab-scan" class="panel">
           <div class="examples-bar">
             <span class="muted">Try a safe synthetic example:</span>
             <div class="example-buttons">
-              <button type="button" class="btn btn-chip" data-example="phishing">
-                Fake Bank SMS
-              </button>
-              <button type="button" class="btn btn-chip" data-example="url">
-                Lookalike Link
-              </button>
-              <button type="button" class="btn btn-chip" data-example="job">
-                Fake Job Offer
-              </button>
-              <button type="button" class="btn btn-chip" data-example="voicemail">
-                Voicemail Scam
-              </button>
-              <button type="button" class="btn btn-chip" data-example="legit">
-                Legitimate 2FA Notice
-              </button>
+              <button type="button" class="btn btn-chip" data-example="phishing">Fake Bank SMS</button>
+              <button type="button" class="btn btn-chip" data-example="url">Lookalike Link</button>
+              <button type="button" class="btn btn-chip" data-example="job">Fake Job Offer</button>
+              <button type="button" class="btn btn-chip" data-example="voicemail">Voicemail Scam</button>
+              <button type="button" class="btn btn-chip" data-example="multilingual">Bengali / Urdu / Swahili</button>
+              <button type="button" class="btn btn-chip" data-example="legit">Legitimate 2FA Notice</button>
             </div>
           </div>
-
           <form id="checker-form">
             <div class="field">
-              <label for="text-input">Suspicious text message, email snippet, chat, or call/voicemail transcript:</label>
-              <textarea
-                id="text-input"
-                rows="5"
-                placeholder="Paste suspicious text here..."
-              ></textarea>
+              <label for="text-input">Paste a suspicious text message, email, or call transcript:</label>
+              <textarea id="text-input" rows="5" placeholder="Paste suspicious text here..."></textarea>
             </div>
-
             <div class="field">
-              <label for="url-input">Suspicious website link (URL — never visited):</label>
-              <input
-                id="url-input"
-                type="text"
-                placeholder="https://example-login-check.xyz"
-                autocomplete="off"
-                spellcheck="false"
-              />
+              <label for="url-input">And/or paste a suspicious link (never opened):</label>
+              <input id="url-input" type="text" placeholder="https://example-login-check.xyz" autocomplete="off" spellcheck="false" />
             </div>
-
             <div class="submit-row">
               <button type="submit" class="btn btn-primary">Check Risk Now</button>
               <button id="clear-btn" type="button" class="btn btn-secondary">Clear</button>
@@ -113,27 +86,122 @@
           </form>
         </section>
 
+        <section id="tab-conversation" class="panel hidden">
+          <h2>Multi-Turn Conversation Timeline Analyzer</h2>
+          <p class="muted">Detects gradual grooming, secrecy requests, fake emergencies, and payment escalation across pasted messages.</p>
+          <div class="field">
+            <label for="conv-input">Paste a multi-message chat:</label>
+            <textarea id="conv-input" rows="6" placeholder="Sender: Keep this secret from your family.&#10;Sender: Stuck at the airport emergency clinic, send gift card urgently."></textarea>
+          </div>
+          <div class="submit-row">
+            <button id="conv-btn" type="button" class="btn btn-primary">Analyze Conversation</button>
+            <button id="conv-demo-btn" type="button" class="btn btn-chip">Load Demo Thread</button>
+          </div>
+          <div id="conv-out" class="subcard hidden" aria-live="polite"></div>
+        </section>
+
+        <section id="tab-countries" class="panel hidden">
+          <h2>Global Country Packs (13 Regions)</h2>
+          <div class="field">
+            <label for="country-select">Choose region:</label>
+            <select id="country-select"></select>
+          </div>
+          <div class="field">
+            <label for="country-text">Test regional scam phrasing:</label>
+            <textarea id="country-text" rows="4" placeholder="Example: BISP 8171 alert, send Easypaisa MPIN and registration fee."></textarea>
+          </div>
+          <div class="submit-row">
+            <button id="country-btn" type="button" class="btn btn-primary">Check Regional Pack</button>
+            <button id="country-demo-btn" type="button" class="btn btn-chip">Load PK BISP Example</button>
+          </div>
+          <div id="country-out" class="subcard hidden" aria-live="polite"></div>
+        </section>
+
+        <section id="tab-family" class="panel hidden">
+          <h2>Family Protection Mode (Plain Language &amp; Voice)</h2>
+          <p class="muted">Zero hidden surveillance or tracking. Calm instructions with optional browser speech read-aloud.</p>
+          <div class="field">
+            <label for="family-text">Paste a confusing message or link:</label>
+            <textarea id="family-text" rows="4" placeholder="Paste suspicious text here..."></textarea>
+          </div>
+          <div class="submit-row">
+            <button id="family-btn" type="button" class="btn btn-primary">Explain Simply</button>
+            <button id="family-speak-btn" type="button" class="btn btn-secondary hidden">Read Warning Aloud</button>
+          </div>
+          <div id="family-out" class="subcard hidden" aria-live="polite"></div>
+        </section>
+
+        <section id="tab-recovery" class="panel hidden">
+          <h2>Guided Scam Recovery Assistant (8 Scenarios)</h2>
+          <p class="muted">Never enter real passwords, OTP codes, API keys, or seed phrases here.</p>
+          <div class="field">
+            <label for="rec-scenario">What happened?</label>
+            <select id="rec-scenario">
+              <option value="shared_password">Shared a password</option>
+              <option value="shared_otp">Shared an OTP / verification code</option>
+              <option value="sent_money">Sent money or wire transfer</option>
+              <option value="shared_identity_docs">Shared ID / passport scan</option>
+              <option value="installed_remote_access">Installed AnyDesk / TeamViewer</option>
+              <option value="clicked_suspicious_link">Clicked a suspicious link</option>
+              <option value="downloaded_suspicious_file">Downloaded a suspicious file</option>
+              <option value="cryptocurrency_fraud">Cryptocurrency / wallet scam</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rec-country">Country code for official reporting links:</label>
+            <select id="rec-country"></select>
+          </div>
+          <div class="field">
+            <label for="rec-notes">Optional notes (no secrets):</label>
+            <input id="rec-notes" type="text" placeholder="Optional incident notes (checked against secret leaks)..." />
+          </div>
+          <div class="submit-row">
+            <button id="rec-btn" type="button" class="btn btn-primary">Show Recovery Steps</button>
+          </div>
+          <div id="rec-out" class="subcard hidden" aria-live="polite"></div>
+        </section>
+
+        <section id="tab-education" class="panel hidden">
+          <h2>Scam Awareness Quiz (Local Only)</h2>
+          <p id="quiz-score" class="muted">Score: 0 answered &middot; 0 correct</p>
+          <div id="quiz-list"></div>
+        </section>
+
+        <section id="tab-guard" class="panel hidden">
+          <h2>OpenScamGuard — AI Agent Policy Sandbox</h2>
+          <p class="muted">Test how OpenScamGuard blocks secret leaks and enforces mandatory human approval even on low risk scores.</p>
+          <div class="field">
+            <label for="guard-tool">Proposed agent tool call:</label>
+            <select id="guard-tool">
+              <option value="check_payment_request">check_payment_request / fund_transfer</option>
+              <option value="send_external_message">send_external_message</option>
+              <option value="open_url">open_url</option>
+              <option value="install_remote">install_remote_access</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="guard-args">Tool arguments / payload:</label>
+            <textarea id="guard-args" rows="4" placeholder="Example: Send $250 cloud hosting payment to vendor Acme"></textarea>
+          </div>
+          <label><input id="guard-approved" type="checkbox" /> Human explicitly approved out-of-band</label>
+          <div class="submit-row">
+            <button id="guard-btn" type="button" class="btn btn-primary">Evaluate Agent Policy</button>
+            <button id="guard-secret-btn" type="button" class="btn btn-chip">Test Seed-Phrase Leak</button>
+          </div>
+          <div id="guard-out" class="subcard hidden" aria-live="polite"></div>
+        </section>
+
         <section id="result-card" class="result-card hidden" aria-live="polite"></section>
       </main>
 
       <footer class="site-footer">
         <div class="container">
-          OpenScamDefense v0.5.0 (Apache-2.0) &bull;
-          <a href="https://github.com/qmmughal/OpenScamDefense" target="_blank" rel="noreferrer">
-            GitHub Repository
-          </a>
-          &bull;
-          <a href="https://huggingface.co/qmmughal/openscamdefense-model" target="_blank" rel="noreferrer">
-            ONNX Model
-          </a>
-          &bull;
-          <a href="https://huggingface.co/datasets/qmmughal/openscamdefense-datasets" target="_blank" rel="noreferrer">
-            Datasets
-          </a>
+          OpenScamDefense v1.0.0 (Apache-2.0) &bull; Source:
+          <a href="https://github.com/qmmughal/OpenScamDefense" target="_blank" rel="noopener noreferrer">GitHub</a>
+          &bull; Low risk never guarantees safety. Scores are uncalibrated heuristic indices.
         </div>
       </footer>
     </div>
-
     <script type="module" src="app.js"></script>
   </body>
 </html>

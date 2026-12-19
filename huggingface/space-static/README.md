@@ -18,9 +18,9 @@ tags:
 - cybersecurity
 ---
 
-# OpenScamDefense — Browser-Local Scam & Link Checker
+# OpenScamDefense v1.0.0 — Browser-Local Scam Protection Suite
 
-100% client-side, privacy-preserving scam and phishing triage running directly inside your browser with **zero server uploads** and **zero automatic URL visits**.
+100% client-side, privacy-preserving scam, phishing URL, conversation, regional country-pack (13 regions / 20 language tags), family safety, guided recovery (8 scenarios), awareness quiz, and AI agent guard playground running directly inside your browser with **zero server uploads** and **zero automatic URL visits**.
 
 - **Source Code (Apache-2.0):** https://github.com/qmmughal/OpenScamDefense
 - **ONNX Model Repository:** https://huggingface.co/qmmughal/openscamdefense-model
