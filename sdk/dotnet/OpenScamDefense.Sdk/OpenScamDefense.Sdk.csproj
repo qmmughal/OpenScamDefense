@@ -9,6 +9,14 @@
     <Authors>OpenScamDefense Contributors</Authors>
     <Description>Official .NET SDK and OpenScamGuard agent integration client for OpenScamDefense.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/qmmughal/OpenScamDefense</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/qmmughal/OpenScamDefense.git</RepositoryUrl>
+    <PackageTags>scam-detection;phishing;security;ai-agent;mcp;openscamdefense</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
 </Project>
