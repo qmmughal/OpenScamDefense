@@ -1,8 +1,11 @@
 # OpenScamDefense
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![CI](https://github.com/qmmughal/OpenScamDefense/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/qmmughal/OpenScamDefense/actions/workflows/ci.yml)
+[![Security & Privacy Gate](https://github.com/qmmughal/OpenScamDefense/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/qmmughal/OpenScamDefense/actions/workflows/security.yml)
 [![PyPI](https://img.shields.io/pypi/v/openscamdefense?label=PyPI%20openscamdefense)](https://pypi.org/project/openscamdefense/)
 [![PyPI SDK](https://img.shields.io/pypi/v/openscamdefense-sdk?label=PyPI%20SDK)](https://pypi.org/project/openscamdefense-sdk/)
+[![NuGet](https://img.shields.io/nuget/v/OpenScamDefense.Sdk?label=NuGet%20.NET%20SDK)](https://www.nuget.org/packages/OpenScamDefense.Sdk/)
 [![npm](https://img.shields.io/npm/v/%40qmmughal%2Fopenscamdefense-sdk?label=npm%20SDK)](https://www.npmjs.com/package/@qmmughal/openscamdefense-sdk)
 [![Hugging Face Space](https://img.shields.io/badge/Hugging%20Face-Live%20Demo-yellow)](https://huggingface.co/spaces/qmmughal/OpenScamDefense)
 
@@ -16,6 +19,7 @@
 - **Live Browser Demo (Zero Upload):** https://huggingface.co/spaces/qmmughal/OpenScamDefense
 - **Core CLI & REST API (`pip install openscamdefense`):** https://pypi.org/project/openscamdefense/
 - **Python SDK (`pip install openscamdefense-sdk`):** https://pypi.org/project/openscamdefense-sdk/
+- **.NET 10 SDK (`dotnet add package OpenScamDefense.Sdk`):** https://www.nuget.org/packages/OpenScamDefense.Sdk/
 - **TypeScript SDK (`npm install @qmmughal/openscamdefense-sdk`):** https://www.npmjs.com/package/@qmmughal/openscamdefense-sdk
 - **ONNX Model Hub:** https://huggingface.co/qmmughal/openscamdefense-model
 - **Synthetic Evaluation Datasets (`OpenScamBench`):** https://huggingface.co/datasets/qmmughal/openscamdefense-datasets
