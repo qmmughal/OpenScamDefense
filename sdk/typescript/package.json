@@ -1,6 +1,6 @@
 {
   "name": "@qmmughal/openscamdefense-sdk",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "Zero-dependency TypeScript SDK for the OpenScamDefense REST API.",
   "type": "module",
   "publishConfig": {
