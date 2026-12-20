@@ -185,6 +185,11 @@ class EducationGradePayload(BaseModel):
     selected_index: int = Field(..., ge=0, le=10)
 
 
+class EnterpriseOrgCreatePayload(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    block_threshold: float = Field(default=65.0, ge=0.0, le=100.0)
+
+
 class EnterpriseSupplierPayload(BaseModel):
     org_id: str = Field(..., min_length=2, max_length=80)
     supplier_name: str = Field(..., min_length=2, max_length=120)
@@ -1275,6 +1280,62 @@ def create_app(
             ],
         }
 
+    def _authorize_enterprise_org(
+        request: Request,
+        principal: AuthPrincipal,
+        org_id: str,
+    ) -> None:
+        client_ip = request.client.host if request.client else "unknown"
+        try:
+            enterprise_store.ensure_org_access(
+                org_id=org_id,
+                tenant_id=principal.tenant_id,
+                require_registered=active_auth.is_enforced,
+            )
+        except PermissionError as exc:
+            audit.record(
+                "enterprise_tenant_denied",
+                "denied",
+                actor_id=principal.subject,
+                tenant_id=principal.tenant_id,
+                client_ip=client_ip,
+                details={"path": request.url.path, "org_id": org_id},
+            )
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    @app.post("/api/v1/enterprise/orgs", tags=["enterprise"])
+    def create_enterprise_org(
+        payload: EnterpriseOrgCreatePayload,
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ADMIN])
+        org = enterprise_store.create_org(
+            name=payload.name,
+            tenant_id=principal.tenant_id,
+            block_threshold=payload.block_threshold,
+        )
+        audit.record(
+            "enterprise_org_created",
+            "ok",
+            actor_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            client_ip=request.client.host if request.client else "unknown",
+            details={"org_id": org.org_id, "block_threshold": org.block_threshold},
+        )
+        return json.loads(org.model_dump_json())
+
+    @app.get("/api/v1/enterprise/orgs", tags=["enterprise"])
+    def list_enterprise_orgs(
+        request: Request,
+        x_osd_api_key: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> Dict[str, object]:
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        orgs = enterprise_store.list_orgs(tenant_id=principal.tenant_id)
+        return {"count": len(orgs), "orgs": [json.loads(o.model_dump_json()) for o in orgs]}
+
     @app.post("/api/v1/enterprise/suppliers", tags=["enterprise"])
     def register_enterprise_supplier(
         payload: EnterpriseSupplierPayload,
@@ -1282,7 +1343,8 @@ def create_app(
         x_osd_api_key: Optional[str] = Header(default=None),
         authorization: Optional[str] = Header(default=None),
     ) -> Dict[str, object]:
-        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ADMIN])
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ADMIN])
+        _authorize_enterprise_org(request, principal, payload.org_id)
         sup = enterprise_store.register_supplier(
             org_id=payload.org_id,
             supplier_name=payload.supplier_name,
@@ -1291,6 +1353,14 @@ def create_app(
             currency=payload.currency,
             typical_max_amount=payload.typical_max_amount,
             verified_callback_phone=payload.verified_callback_phone,
+        )
+        audit.record(
+            "enterprise_supplier_registered",
+            "ok",
+            actor_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            client_ip=request.client.host if request.client else "unknown",
+            details={"org_id": payload.org_id, "supplier_id": sup.supplier_id, "currency": sup.currency},
         )
         return json.loads(sup.model_dump_json())
 
@@ -1301,7 +1371,8 @@ def create_app(
         x_osd_api_key: Optional[str] = Header(default=None),
         authorization: Optional[str] = Header(default=None),
     ) -> Dict[str, object]:
-        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.ANALYST])
+        _authorize_enterprise_org(request, principal, payload.org_id)
         try:
             res = invoice_verifier.verify_invoice_payment(
                 org_id=payload.org_id,
@@ -1314,6 +1385,21 @@ def create_app(
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        audit.record(
+            "enterprise_invoice_verified",
+            "ok",
+            actor_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            client_ip=request.client.host if request.client else "unknown",
+            details={
+                "org_id": payload.org_id,
+                "supplier_id": payload.supplier_id,
+                "invoice_check_id": res.invoice_check_id,
+                "risk_level": res.risk_level,
+                "bank_details_changed": res.bank_details_changed,
+                "requires_independent_verification": res.requires_independent_verification,
+            },
+        )
         return json.loads(res.model_dump_json())
 
     @app.get("/api/v1/enterprise/reviews", tags=["enterprise"])
@@ -1324,7 +1410,8 @@ def create_app(
         x_osd_api_key: Optional[str] = Header(default=None),
         authorization: Optional[str] = Header(default=None),
     ) -> Dict[str, object]:
-        _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.VIEWER])
+        _authorize_enterprise_org(request, principal, org_id)
         items = enterprise_store.list_reviews(org_id=org_id, status=status)
         return {"count": len(items), "reviews": [json.loads(i.model_dump_json()) for i in items]}
 
@@ -1337,6 +1424,7 @@ def create_app(
         authorization: Optional[str] = Header(default=None),
     ) -> Dict[str, object]:
         principal = _authorize(request, x_osd_api_key, authorization, required_roles=[Role.MODERATOR])
+        _authorize_enterprise_org(request, principal, payload.org_id)
         try:
             updated = enterprise_store.resolve_review(
                 org_id=payload.org_id,
@@ -1347,6 +1435,14 @@ def create_app(
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        audit.record(
+            "enterprise_review_resolved",
+            "ok",
+            actor_id=principal.subject,
+            tenant_id=principal.tenant_id,
+            client_ip=request.client.host if request.client else "unknown",
+            details={"org_id": payload.org_id, "review_id": review_id, "decision": payload.decision},
+        )
         return json.loads(updated.model_dump_json())
 
     return app

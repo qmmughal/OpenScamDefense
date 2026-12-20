@@ -5,6 +5,15 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      publish_pypi:
+        description: "Run PyPI Trusted Publishing OIDC check/upload (skip-existing)"
+        type: boolean
+        default: false
+      publish_nuget:
+        description: "Run NuGet Trusted Publishing upload (skip-duplicate)"
+        type: boolean
+        default: true
 
 jobs:
   build-and-release:
@@ -72,11 +81,15 @@ jobs:
             release/SHA256SUMS.txt
 
   pypi-publish:
-    needs: build-and-release
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [build-and-release]
+    if: >-
+      always() &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.build-and-release.result == 'success') ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish_pypi == true))
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
+      contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
@@ -100,7 +113,7 @@ jobs:
           skip-existing: true
 
   nuget-publish:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.publish_nuget == true)
     runs-on: ubuntu-latest
     permissions:
       contents: read

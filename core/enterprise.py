@@ -188,12 +188,55 @@ class EnterpriseStore:
             )
         return org
 
-    def list_orgs(self) -> List[OrganizationRecord]:
+    def get_org(self, org_id: str) -> Optional[OrganizationRecord]:
+        if not self._initialized and not self.db_path.exists():
+            return None
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT record_json FROM enterprise_orgs WHERE org_id = ?",
+                (org_id,),
+            ).fetchone()
+        return OrganizationRecord.model_validate_json(row["record_json"]) if row else None
+
+    def list_orgs(self, tenant_id: Optional[str] = None) -> List[OrganizationRecord]:
         if not self._initialized and not self.db_path.exists():
             return []
         with self._connect() as conn:
-            rows = conn.execute("SELECT record_json FROM enterprise_orgs").fetchall()
+            if tenant_id is not None:
+                rows = conn.execute(
+                    "SELECT record_json FROM enterprise_orgs WHERE tenant_id = ?",
+                    (tenant_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT record_json FROM enterprise_orgs").fetchall()
         return [OrganizationRecord.model_validate_json(r["record_json"]) for r in rows]
+
+    def ensure_org_access(
+        self,
+        org_id: str,
+        tenant_id: str,
+        *,
+        require_registered: bool = False,
+    ) -> Optional[OrganizationRecord]:
+        """Verify org ownership for tenant_id; raise PermissionError on mismatch or unregistered enforced org."""
+        org = self.get_org(org_id)
+        if org is not None:
+            if org.tenant_id != tenant_id:
+                raise PermissionError(f"Access denied for organization '{org_id}'.")
+            return org
+        if require_registered:
+            raise PermissionError(f"Access denied for organization '{org_id}'.")
+        return None
+
+    def list_suppliers(self, org_id: str) -> List[SupplierProfile]:
+        if not self._initialized and not self.db_path.exists():
+            return []
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT record_json FROM enterprise_suppliers WHERE org_id = ?",
+                (org_id,),
+            ).fetchall()
+        return [SupplierProfile.model_validate_json(r["record_json"]) for r in rows]
 
     def register_supplier(
         self,

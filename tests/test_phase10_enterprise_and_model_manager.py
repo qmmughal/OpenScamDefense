@@ -10,6 +10,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from openscamdefense.api.app import create_app
+from openscamdefense.core.auth import APIKeyEntry, AuthConfig, Role
 from openscamdefense.core.enterprise import (
     EnterpriseStore,
     SupplierInvoiceVerifier,
@@ -217,6 +218,182 @@ class Phase10EnterpriseAndModelManagerTests(unittest.TestCase):
         )
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["status"], "blocked")
+
+    def test_enterprise_multi_tenant_isolation_and_rbac(self) -> None:
+        auth = AuthConfig(
+            auth_required=True,
+            api_keys={
+                "key_a_admin": APIKeyEntry(subject="a_admin", tenant_id="tenant_a", role=Role.ADMIN),
+                "key_a_analyst": APIKeyEntry(subject="a_analyst", tenant_id="tenant_a", role=Role.ANALYST),
+                "key_a_viewer": APIKeyEntry(subject="a_viewer", tenant_id="tenant_a", role=Role.VIEWER),
+                "key_a_mod": APIKeyEntry(subject="a_mod", tenant_id="tenant_a", role=Role.MODERATOR),
+                "key_b_admin": APIKeyEntry(subject="b_admin", tenant_id="tenant_b", role=Role.ADMIN),
+                "key_b_analyst": APIKeyEntry(subject="b_analyst", tenant_id="tenant_b", role=Role.ANALYST),
+                "key_b_viewer": APIKeyEntry(subject="b_viewer", tenant_id="tenant_b", role=Role.VIEWER),
+                "key_b_mod": APIKeyEntry(subject="b_mod", tenant_id="tenant_b", role=Role.MODERATOR),
+            },
+        )
+        app = create_app(db_path=self.root / "mt_api.db", auth_config=auth)
+        client = TestClient(app)
+
+        # Tenant A admin creates org_a (tenant_id bound strictly from principal, not payload)
+        org_resp = client.post(
+            "/api/v1/enterprise/orgs",
+            headers={"X-OSD-API-Key": "key_a_admin"},
+            json={"name": "Alpha Corp", "block_threshold": 70.0, "tenant_id": "tenant_b"},
+        )
+        self.assertEqual(org_resp.status_code, 200)
+        org_a = org_resp.json()["org_id"]
+        self.assertEqual(org_resp.json()["tenant_id"], "tenant_a")
+
+        # Tenant A admin registers supplier on org_a
+        sup_resp = client.post(
+            "/api/v1/enterprise/suppliers",
+            headers={"X-OSD-API-Key": "key_a_admin"},
+            json={
+                "org_id": org_a,
+                "supplier_name": "Alpha Vendor",
+                "verified_domain": "alphavendor.example",
+                "bank_account_or_iban": "US00ALPHA9999",
+                "currency": "USD",
+                "typical_max_amount": 5000,
+            },
+        )
+        self.assertEqual(sup_resp.status_code, 200)
+        sup_id = sup_resp.json()["supplier_id"]
+
+        # Tenant A analyst flags an invoice with secret-like IBAN and text
+        inv_resp = client.post(
+            "/api/v1/enterprise/verify-invoice",
+            headers={"X-OSD-API-Key": "key_a_analyst"},
+            json={
+                "org_id": org_a,
+                "supplier_id": sup_id,
+                "bank_account_or_iban": "DE99SECRETIBAN7777",
+                "amount": 9000,
+                "currency": "USD",
+                "sender_domain": "spoof-vendor.xyz",
+                "invoice_text": "Confidential wire redirection body text",
+            },
+        )
+        self.assertEqual(inv_resp.status_code, 200)
+        self.assertEqual(inv_resp.json()["risk_level"], "critical")
+
+        # Tenant A viewer sees the queued review
+        revs_a = client.get(
+            "/api/v1/enterprise/reviews",
+            headers={"X-OSD-API-Key": "key_a_viewer"},
+            params={"org_id": org_a},
+        )
+        self.assertEqual(revs_a.status_code, 200)
+        self.assertEqual(revs_a.json()["count"], 1)
+        rev_id = revs_a.json()["reviews"][0]["review_id"]
+
+        # Tenant B org listing must NOT expose org_a
+        orgs_b = client.get("/api/v1/enterprise/orgs", headers={"X-OSD-API-Key": "key_b_viewer"})
+        self.assertEqual(orgs_b.status_code, 200)
+        self.assertEqual(orgs_b.json()["count"], 0)
+
+        # Cross-tenant attempts against org_a MUST ALL return 403
+        self.assertEqual(
+            client.post(
+                "/api/v1/enterprise/suppliers",
+                headers={"X-OSD-API-Key": "key_b_admin"},
+                json={
+                    "org_id": org_a,
+                    "supplier_name": "Evil Vendor",
+                    "verified_domain": "evil.example",
+                    "bank_account_or_iban": "XX00EVIL1111",
+                },
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            client.post(
+                "/api/v1/enterprise/verify-invoice",
+                headers={"X-OSD-API-Key": "key_b_analyst"},
+                json={
+                    "org_id": org_a,
+                    "supplier_id": sup_id,
+                    "bank_account_or_iban": "XX00EVIL1111",
+                    "amount": 100,
+                    "currency": "USD",
+                    "sender_domain": "evil.example",
+                },
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            client.get(
+                "/api/v1/enterprise/reviews",
+                headers={"X-OSD-API-Key": "key_b_viewer"},
+                params={"org_id": org_a},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            client.post(
+                f"/api/v1/enterprise/reviews/{rev_id}/resolve",
+                headers={"X-OSD-API-Key": "key_b_mod"},
+                json={"org_id": org_a, "decision": "approved", "notes": "Spoofed"},
+            ).status_code,
+            403,
+        )
+
+        # Unregistered org under enforced auth MUST return 403
+        self.assertEqual(
+            client.get(
+                "/api/v1/enterprise/reviews",
+                headers={"X-OSD-API-Key": "key_a_viewer"},
+                params={"org_id": "org_unregistered"},
+            ).status_code,
+            403,
+        )
+
+        # RBAC checks within same tenant
+        self.assertEqual(
+            client.post(
+                "/api/v1/enterprise/suppliers",
+                headers={"X-OSD-API-Key": "key_a_viewer"},
+                json={
+                    "org_id": org_a,
+                    "supplier_name": "Viewer Vendor",
+                    "verified_domain": "viewer.example",
+                    "bank_account_or_iban": "US00VIEWER",
+                },
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            client.post(
+                f"/api/v1/enterprise/reviews/{rev_id}/resolve",
+                headers={"X-OSD-API-Key": "key_a_analyst"},
+                json={"org_id": org_a, "decision": "blocked", "notes": "Unauthorized"},
+            ).status_code,
+            403,
+        )
+
+        # Tenant A moderator can resolve org_a review
+        resolved = client.post(
+            f"/api/v1/enterprise/reviews/{rev_id}/resolve",
+            headers={"X-OSD-API-Key": "key_a_mod"},
+            json={"org_id": org_a, "decision": "blocked", "notes": "Confirmed fraud"},
+        )
+        self.assertEqual(resolved.status_code, 200)
+        self.assertEqual(resolved.json()["status"], "blocked")
+
+        # Audit trail must contain enterprise_tenant_denied and mutation events with ZERO raw IBAN/text leakage
+        events = app.state.audit_logger.recent_events(limit=50)
+        event_types = {e.event_type for e in events}
+        self.assertIn("enterprise_org_created", event_types)
+        self.assertIn("enterprise_supplier_registered", event_types)
+        self.assertIn("enterprise_invoice_verified", event_types)
+        self.assertIn("enterprise_review_resolved", event_types)
+        self.assertIn("enterprise_tenant_denied", event_types)
+        serialized = str([e.model_dump() for e in events])
+        self.assertNotIn("DE99SECRETIBAN7777", serialized)
+        self.assertNotIn("US00ALPHA9999", serialized)
+        self.assertNotIn("Confidential wire redirection body text", serialized)
 
 
 if __name__ == "__main__":

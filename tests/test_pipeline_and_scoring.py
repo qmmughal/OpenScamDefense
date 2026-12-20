@@ -1,5 +1,6 @@
 """Integration tests for DetectionPipeline, scoring, uncertainty, and SQLite storage."""
 
+import ast
 import tempfile
 import unittest
 from pathlib import Path
@@ -75,6 +76,24 @@ class TestPipelineAndScoring(unittest.TestCase):
             pipeline.analyze_url("https://paypa1.xyz", save_to_history=True)
             self.assertEqual(store.clear_all(), 1)
             self.assertEqual(len(store.list_recent()), 0)
+
+    def test_pipeline_has_no_duplicate_method_definitions(self) -> None:
+        pipeline_path = Path(__file__).resolve().parents[1] / "core" / "pipeline.py"
+        tree = ast.parse(pipeline_path.read_text(encoding="utf-8"), filename=str(pipeline_path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                seen = set()
+                duplicates = []
+                for item in node.body:
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        if item.name in seen:
+                            duplicates.append(item.name)
+                        seen.add(item.name)
+                self.assertEqual(
+                    duplicates,
+                    [],
+                    f"Class {node.name} defines duplicate methods: {duplicates}",
+                )
 
 
 if __name__ == "__main__":
