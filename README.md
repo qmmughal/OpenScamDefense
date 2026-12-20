@@ -14,6 +14,18 @@
 > [!IMPORTANT]
 > **Safety & Limitations Notice:** OpenScamDefense is a defensive risk-assessment tool. A **LOW** risk assessment is **never** a guarantee of safety, and numeric risk scores (`0–100`) are uncalibrated heuristic indices—not calibrated probabilities. Always verify unexpected requests through an official channel you look up independently.
 
+## Demo
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="OpenScamDefense v1.0.0 local-first scam defense demo" width="900" />
+</p>
+
+<p align="center">
+  <a href="docs/assets/openscamdefense-demo-60s.mp4">Watch the 60-second walkthrough (MP4, 1.5 MB)</a> &bull;
+  <a href="https://huggingface.co/spaces/qmmughal/OpenScamDefense">Try the live zero-upload browser demo</a> &bull;
+  <a href="docs/LAUNCH_POSTS.md">Community launch kit</a>
+</p>
+
 ## Live Ecosystem & Installations
 
 - **Live Browser Demo (Zero Upload):** https://huggingface.co/spaces/qmmughal/OpenScamDefense
@@ -119,8 +131,7 @@ Yes. Developers can integrate via the REST API (`/api/v1/analyze/*`), the CLI (`
 - [benchmarks/results/LEADERBOARD.md](benchmarks/results/LEADERBOARD.md) — Reproducible `OpenScamBench` v1–v4 leaderboard
 - [docs/LANGUAGE_CAPABILITIES.md](docs/LANGUAGE_CAPABILITIES.md) — Measured per-language & script capabilities
 - [docs/COUNTRY_PACK_GUIDE.md](docs/COUNTRY_PACK_GUIDE.md) — Contributing regional country packs
-- [docs/DETECTOR_DEVELOPMENT_GUIDE.md](docs/DETECTOR_DEVELOPMENT_GUIDE.md) — Writing custom `BaseDetector` plugins
-- [docs/PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md) — Plugin architecture reference
+- [docs/PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md) — Writing custom `BaseDetector` plugins & architecture reference
 - [docs/MODEL_INTEGRATION_GUIDE.md](docs/MODEL_INTEGRATION_GUIDE.md) — Integrating local AI models safely
 - [docs/DATASET_CONTRIBUTION_GUIDE.md](docs/DATASET_CONTRIBUTION_GUIDE.md) — Privacy-safe dataset contribution rules
 - [RESEARCH.md](RESEARCH.md) — Competitive, dataset, model & standards research
