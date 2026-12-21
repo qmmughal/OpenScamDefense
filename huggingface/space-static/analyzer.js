@@ -1,6 +1,10 @@
 import { CANONICAL_BUNDLE } from "./canonical_rules.js";
 
-const OFFICIAL_DOMAINS = new Set(Object.keys(CANONICAL_BUNDLE.protectedDomains));
+// Primary protected domains plus brand-owned regional/sibling domains (e.g. amazon.co.uk).
+const OFFICIAL_DOMAINS = new Set([
+  ...Object.keys(CANONICAL_BUNDLE.protectedDomains),
+  ...Object.values(CANONICAL_BUNDLE.officialDomainAliases || {}).flat(),
+]);
 const BRAND_ENTRIES = Object.entries(CANONICAL_BUNDLE.protectedDomains).map(([domain, name]) => ({
   label: domain.split(".")[0],
   domain,

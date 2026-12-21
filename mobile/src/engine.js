@@ -13,6 +13,8 @@ const COMPILED_RULES = (CANONICAL_BUNDLE.rules || []).map((r) => ({
 }));
 
 const OFFICIAL_DOMAINS = new Set(Object.keys(CANONICAL_BUNDLE.protectedDomains || {}));
+// Brand-owned regional/sibling domains (e.g. amazon.co.uk) that are official, not lookalikes.
+const OFFICIAL_ALIASES = new Set(Object.values(CANONICAL_BUNDLE.officialDomainAliases || {}).flat());
 const SUSPICIOUS_TLDS = new Set(CANONICAL_BUNDLE.suspiciousTlds || []);
 const AUTH_KEYWORDS = CANONICAL_BUNDLE.authKeywords || [];
 
@@ -135,10 +137,10 @@ export function analyzeMobileUrl(url, localIntelDomains = []) {
         });
       }
       const leetHost = normalizeLeetspeak(host);
-      const isOfficial = Array.from(OFFICIAL_DOMAINS).some(
+      const isOfficial = [...OFFICIAL_DOMAINS, ...OFFICIAL_ALIASES].some(
         (official) => host === official || host.endsWith(`.${official}`)
       );
-      for (const official of OFFICIAL_DOMAINS) {
+      for (const official of isOfficial ? [] : OFFICIAL_DOMAINS) {
         const brandToken = official.split(".")[0];
         if (
           host !== official &&

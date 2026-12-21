@@ -26,6 +26,14 @@ from openscamdefense.detectors.base import AnalysisContext, BaseDetector
 _BRAND_BUNDLE = load_brand_bundle()
 _PROTECTED_DOMAINS: Dict[str, str] = dict(_BRAND_BUNDLE.get("protected_domains", {}))  # type: ignore[arg-type]
 _PROTECTED_BRAND_LABELS: Dict[str, str] = {dom.split(".")[0]: dom for dom in _PROTECTED_DOMAINS}
+# Regional / sibling registrable domains owned by the same brand (e.g. amazon.co.uk, google.de).
+# These are official and must never be reported as lookalikes of the primary domain.
+_OFFICIAL_DOMAIN_ALIASES: Dict[str, str] = {
+    alias: primary
+    for primary, aliases in dict(_BRAND_BUNDLE.get("official_domain_aliases", {})).items()  # type: ignore[arg-type]
+    for alias in aliases
+}
+OFFICIAL_REGISTRABLE_DOMAINS: Set[str] = set(_PROTECTED_DOMAINS) | set(_OFFICIAL_DOMAIN_ALIASES)
 _URL_SHORTENERS: Set[str] = set(_BRAND_BUNDLE.get("url_shorteners", []))  # type: ignore[arg-type]
 _SUSPICIOUS_TLDS: Set[str] = set(_BRAND_BUNDLE.get("suspicious_tlds", []))  # type: ignore[arg-type]
 _AUTH_KEYWORDS: Set[str] = set(_BRAND_BUNDLE.get("auth_keywords", []))  # type: ignore[arg-type]
@@ -69,7 +77,7 @@ def _skeleton_ascii(label: str) -> str:
 
 
 def _is_official_domain(registrable_domain: str) -> bool:
-    return registrable_domain in _PROTECTED_DOMAINS
+    return registrable_domain in OFFICIAL_REGISTRABLE_DOMAINS
 
 
 class OfflineURLDetector(BaseDetector):

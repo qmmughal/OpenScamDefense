@@ -16,7 +16,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from openscamdefense.core.models import ScamCategory
-from openscamdefense.detectors.url_analyzer import _PROTECTED_DOMAINS, _extract_registrable_domain
+from openscamdefense.detectors.url_analyzer import OFFICIAL_REGISTRABLE_DOMAINS, _extract_registrable_domain
 from openscamdefense.protocol.schema import (
     IndicatorType,
     ProvenanceMetadata,
@@ -114,7 +114,7 @@ class CommunityReportStore:
                 or candidate
             )
             reg = _extract_registrable_domain(host)
-            if reg in _PROTECTED_DOMAINS:
+            if reg in OFFICIAL_REGISTRABLE_DOMAINS:
                 raise ModerationError(
                     f"Refusing community report targeting protected official domain '{reg}'."
                 )
