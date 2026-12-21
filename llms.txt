@@ -23,8 +23,8 @@
 
 ## Key Documentation
 - Architecture: https://github.com/qmmughal/OpenScamDefense/blob/main/ARCHITECTURE.md
-- Independent Research: https://github.com/qmmughal/OpenScamDefense/blob/main/RESEARCH.md
-- Competitive Matrix: https://github.com/qmmughal/OpenScamDefense/blob/main/COMPETITORS.md
+- Independent Research: https://github.com/qmmughal/OpenScamDefense/blob/main/docs/RESEARCH.md
+- Competitive Matrix: https://github.com/qmmughal/OpenScamDefense/blob/main/docs/COMPETITORS.md
 - Security Threat Model: https://github.com/qmmughal/OpenScamDefense/blob/main/SECURITY.md
 - Privacy Policy: https://github.com/qmmughal/OpenScamDefense/blob/main/PRIVACY.md
 - Plugin Development Guide: https://github.com/qmmughal/OpenScamDefense/blob/main/docs/PLUGIN_DEVELOPMENT.md

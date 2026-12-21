@@ -22,7 +22,7 @@ tags:
 
 100% client-side, privacy-preserving scam, phishing URL, conversation, regional country-pack (13 regions / 20 language tags), family safety, guided recovery (8 scenarios), awareness quiz, and AI agent guard playground running directly inside your browser with **zero server uploads** and **zero automatic URL visits**.
 
-- **Source Code (Apache-2.0):** https://github.com/qmmughal/OpenScamDefense
+- **Source Code (Apache-2.0 — ⭐ star on GitHub if helpful):** https://github.com/qmmughal/OpenScamDefense
 - **ONNX Model Repository:** https://huggingface.co/qmmughal/openscamdefense-model
 - **Synthetic Evaluation Datasets:** https://huggingface.co/datasets/qmmughal/openscamdefense-datasets
 

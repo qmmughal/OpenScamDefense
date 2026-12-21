@@ -1,105 +1,147 @@
-# OpenScamDefense
+<div align="center">
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+# 🛡️ OpenScamDefense
+
+**Paste a suspicious text, link, email or QR code and see exactly *why* it looks like a scam.**<br/>
+Runs 100% offline. Your messages never leave your device.
+
 [![CI](https://github.com/qmmughal/OpenScamDefense/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/qmmughal/OpenScamDefense/actions/workflows/ci.yml)
-[![Security & Privacy Gate](https://github.com/qmmughal/OpenScamDefense/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/qmmughal/OpenScamDefense/actions/workflows/security.yml)
-[![PyPI](https://img.shields.io/pypi/v/openscamdefense?label=PyPI%20openscamdefense)](https://pypi.org/project/openscamdefense/)
-[![PyPI SDK](https://img.shields.io/pypi/v/openscamdefense-sdk?label=PyPI%20SDK)](https://pypi.org/project/openscamdefense-sdk/)
-[![NuGet](https://img.shields.io/nuget/v/OpenScamDefense.Sdk?label=NuGet%20.NET%20SDK)](https://www.nuget.org/packages/OpenScamDefense.Sdk/)
-[![npm](https://img.shields.io/npm/v/%40qmmughal%2Fopenscamdefense-sdk?label=npm%20SDK)](https://www.npmjs.com/package/@qmmughal/openscamdefense-sdk)
-[![Hugging Face Space](https://img.shields.io/badge/Hugging%20Face-Live%20Demo-yellow)](https://huggingface.co/spaces/qmmughal/OpenScamDefense)
+[![PyPI](https://img.shields.io/pypi/v/openscamdefense?label=pip%20install%20openscamdefense)](https://pypi.org/project/openscamdefense/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/qmmughal/OpenScamDefense?style=social)](https://github.com/qmmughal/OpenScamDefense/stargazers)
 
-**OpenScamDefense** is an open-source, local-first, privacy-preserving scam detector, offline phishing URL checker, and explainable threat-intelligence platform. Built for individuals, elderly users, developers, researchers, and security teams, it analyzes suspicious SMS/smishing messages, phishing emails (`.eml`), lookalike links, QR codes (quishing), screenshots, and voice transcripts **without mandatory paid AI APIs, cloud uploads, or telemetry**.
+[**▶ Try the live demo**](https://huggingface.co/spaces/qmmughal/OpenScamDefense) (runs in your browser, nothing is uploaded) ·
+[Quickstart](#quickstart) ·
+[How it compares](#why-openscamdefense) ·
+[For AI agents (MCP)](#for-developers--ai-agents) ·
+[Contribute](#contributing)
 
-> [!IMPORTANT]
-> **Safety & Limitations Notice:** OpenScamDefense is a defensive risk-assessment tool. A **LOW** risk assessment is **never** a guarantee of safety, and numeric risk scores (`0–100`) are uncalibrated heuristic indices—not calibrated probabilities. Always verify unexpected requests through an official channel you look up independently.
+<img src="https://raw.githubusercontent.com/qmmughal/OpenScamDefense/main/docs/assets/demo.gif" alt="OpenScamDefense demo: a scam message is pasted and flagged with plain-language reasons" width="860" />
 
-## Demo
+</div>
 
-<p align="center">
-  <img src="docs/assets/demo.gif" alt="OpenScamDefense v1.0.0 local-first scam defense demo" width="900" />
-</p>
+---
 
-<p align="center">
-  <a href="docs/assets/openscamdefense-demo-60s.mp4">Watch the 60-second walkthrough (MP4, 1.5 MB)</a> &bull;
-  <a href="https://huggingface.co/spaces/qmmughal/OpenScamDefense">Live zero-upload browser demo</a> &bull;
-  <a href="https://github.com/qmmughal/OpenScamDefense/discussions/11">Discussions &amp; Researcher Call</a>
-</p>
+## Quickstart
 
-## Live Ecosystem & Installations
-
-- **Live Browser Demo (Zero Upload):** https://huggingface.co/spaces/qmmughal/OpenScamDefense
-- **Core CLI & REST API (`pip install openscamdefense`):** https://pypi.org/project/openscamdefense/
-- **Python SDK (`pip install openscamdefense-sdk`):** https://pypi.org/project/openscamdefense-sdk/
-- **.NET 10 SDK (`dotnet add package OpenScamDefense.Sdk`):** https://www.nuget.org/packages/OpenScamDefense.Sdk/
-- **TypeScript SDK (`npm install @qmmughal/openscamdefense-sdk`):** https://www.npmjs.com/package/@qmmughal/openscamdefense-sdk
-- **ONNX Model Hub:** https://huggingface.co/qmmughal/openscamdefense-model
-- **Synthetic Evaluation Datasets (`OpenScamBench`):** https://huggingface.co/datasets/qmmughal/openscamdefense-datasets
-
-## Key Capabilities
-
-- **Offline Phishing URL & Homograph Checker:** Detects Punycode (`xn--`), Cyrillic/Greek Unicode homographs, leetspeak/edit-distance typosquatting, `@` userinfo deception, raw/private/metadata IPs, URL shorteners, and dangerous schemes (`javascript:`, `data:`) with **zero outbound network requests**.
-- **Explainable Text & Social-Engineering Detection:** Identifies phishing/OTP harvesting, gift-card, BEC wire-change & advance-fee fraud, government/bank/postal impersonation, employment task scams, romance/pig-butchering grooming, crypto seed-phrase theft, fake shopping, and prompt-injection attempts across **20 language/script tags** (19 priority languages + Romanized Urdu/Hindi) and **13 regional country packs** (`PK`, `IN`, `US`, `UK`, `CA`, `AU`, `EU`, `SA`, `AE`, `TR`, `ID`, `NG`, `BR`).
-- **Multimodal Offline Inspection:** Parses RFC 5322 `.eml` headers/HTML anchors/attachments, extracts QR codes with OpenCV, performs local CPU screenshot OCR (`RapidOCR`) + UI form-box visual phishing fusion, inspects multi-turn conversations, analyzes PDF/DOCX/XLSX documents statically, and checks voice transcripts + PCM WAV heuristics with consent-gated STT adapters.
-- **OpenScamIntel & OpenScamGuard:** Federated Ed25519 signed threat-intelligence bundles with rollback protection, anti-PII/anti-poisoning guards, appeal workflow, offline OpenPhish/URLhaus/PhishTank parsers, plus a **10-tool JSON-RPC 2.0 MCP server** with LangGraph, Semantic Kernel, and `.NET 10` agent safety adapters.
-- **Human Safety, Recovery, Enterprise & Local AI Manager:** Family Protection Mode (plain language, voice alerts, zero surveillance), Guided Scam Recovery Assistant (8 scenarios, zero secret collection), local scam awareness quizzes, enterprise supplier invoice IBAN-change verifier (`auto_approved=False`), multi-tenant PostgreSQL adapter, and hardware-aware `LITE` / `STANDARD` / `ADVANCED` Local Model Manager.
-- **Multi-Platform Ecosystem:** FastAPI REST API, Click+Rich CLI (`mcp-serve`, `recovery`, `hardware-profile`, `education`, `countries`, `leaderboard`), accessible React PWA (Large Text, Dark Mode, High Contrast, RTL), Chrome/Edge/Firefox extensions (opt-in protection, zero history/password reads), Capacitor mobile core, Tauri v2 desktop scaffold, and Python / TypeScript / Browser JS / `.NET 10` SDKs.
-
-## 5-Minute Quickstart
-
-### 1. Install SDKs or Core CLI
-
-```powershell
-# Core CLI & REST API (Python 3.10+)
+```bash
 pip install openscamdefense
 
-# Python SDK (lightweight HTTP client)
-pip install openscamdefense-sdk
-
-# .NET 10 SDK
-dotnet add package OpenScamDefense.Sdk
-
-# TypeScript / JavaScript SDK (Node.js)
-npm install @qmmughal/openscamdefense-sdk
+openscamdefense analyze-text "Hi Mum, I dropped my phone, this is my new number. Can you send £300 for rent today?"
+openscamdefense analyze-url  "https://paypa1-security-verify.xyz/signin"
 ```
 
-*(From source checkout: `python -m venv --system-site-packages .venv` then `.\.venv\Scripts\python.exe -m pip install -e .`)*
-
-### 2. Run CLI, MCP Server & `OpenScamBench`
-
-```powershell
-openscamdefense analyze-text "URGENT: Your bank account is suspended. Verify at http://93.184.216.34/login"
-openscamdefense analyze-url "https://paypa1-security-verify.xyz/signin"
-openscamdefense countries list
-openscamdefense recovery --scenario shared_otp --country US
-openscamdefense hardware-profile
-openscamdefense models list
-openscamdefense benchmark --dataset benchmarks/datasets/hard_negatives_and_multilingual_v4.jsonl
-openscamdefense mcp-serve
+```text
+╭──────────────────────── OpenScamDefense ────────────────────────╮
+│ Risk Category: CRITICAL  |  Heuristic Index: 89.6/100           │
+│ 3 indicators, including: Unofficial domain containing 'PayPal', │
+│ Low-reputation top-level domain '.xyz'                          │
+╰─────────────────────────────────────────────────────────────────╯
+ HIGH  impersonation   'paypal' appears in the address, but the real
+                       owning domain is not paypal.com.
+ HIGH  suspicious_url  '.xyz' is frequently abused in short-lived
+                       phishing campaigns alongside login keywords.
+Recommended: do not sign in; go directly to paypal.com.
 ```
 
-### 3. Start Local REST API & Accessible Web PWA
+No account, no API key and no network calls: the URL check never even opens the link.
 
-```powershell
-openscamdefense serve --host 127.0.0.1 --port 8000
+> [!IMPORTANT]
+> A **LOW** result is never a guarantee of safety, and the 0–100 index is an uncalibrated heuristic, not a probability. Always verify unexpected requests through a channel you look up yourself.
+
+## Why OpenScamDefense?
+
+Most scam checkers ask you to upload private messages to a cloud AI and return a verdict you can't inspect. OpenScamDefense works the other way round:
+
+| | **OpenScamDefense** | Cloud scam chatbots (e.g. Scamio, Norton Genie) | Blocklists / URL feeds |
+|---|:---:|:---:|:---:|
+| Works fully offline | ✅ | ❌ | ⚠️ needs sync |
+| Your messages stay on your device | ✅ | ❌ | ✅ |
+| Explains *which* signals fired and why | ✅ | ⚠️ free-form prose | ❌ |
+| Catches brand-new lookalike domains (homographs, typosquats) | ✅ | ⚠️ | ❌ only known URLs |
+| Text, URL, email, QR, screenshot, documents | ✅ | ⚠️ | ❌ URLs only |
+| Open source, self-hostable, auditable rules | ✅ Apache-2.0 | ❌ | varies |
+| CLI, REST API, SDKs and MCP server for AI agents | ✅ | ❌ | ⚠️ |
+
+More detail in [docs/COMPETITORS.md](docs/COMPETITORS.md).
+
+## What it catches
+
+- **Phishing and lookalike links:** Punycode and Unicode homographs (`аpple.com` written with a Cyrillic "а"), typosquats (`paypa1.com`), `@` userinfo tricks, raw IPs, shorteners, and dangerous `javascript:`/`data:` links. Brand-owned regional domains such as `amazon.co.uk` count as official.
+- **Social-engineering texts:** bank/OTP phishing, "Hi Mum, new number" family impersonation, fake delivery and toll notices, government/IRS threats, tech-support scams, job/task scams, romance and pig-butchering, crypto seed-phrase and wallet-drainer lures, gift-card and BEC wire-change fraud, and prompt-injection attempts.
+- **Global coverage:** 20 language/script tags (including Urdu, Roman Urdu, Hindi, Hinglish, Arabic, Bengali, Swahili, Turkish, Indonesian and more) and 13 regional country packs (`PK`, `IN`, `US`, `UK`, `CA`, `AU`, `EU`, `SA`, `AE`, `TR`, `ID`, `NG`, `BR`). See [measured per-language capability](docs/LANGUAGE_CAPABILITIES.md).
+- **More than text:** `.eml` headers and HTML links, QR codes (quishing), screenshot OCR, PDF/DOCX/XLSX documents, exported WhatsApp/Telegram chats and voice transcripts, all analyzed locally.
+
+## For families and everyday users
+
+- **[Live browser demo](https://huggingface.co/spaces/qmmughal/OpenScamDefense):** paste and check with nothing uploaded.
+- **Family Protection Mode:** plain language, large text, high contrast, RTL and optional read-aloud, with no surveillance of the protected person.
+- **Guided Scam Recovery:** "I already clicked / paid / shared my code, what now?" step-by-step plans for 8 scenarios (`openscamdefense recovery --scenario shared_otp --country US`).
+- **Browser extension** for Chrome, Edge and Firefox. Protection is opt-in, and it never reads your history or passwords.
+
+## For developers & AI agents
+
+**Use it as an MCP guard for AI agents.** OpenScamGuard is a 10-tool MCP server that blocks secret and seed-phrase leaks and requires human approval for risky actions:
+
+```json
+{
+  "mcpServers": {
+    "openscamguard": { "command": "openscamdefense", "args": ["mcp-serve"] }
+  }
+}
 ```
 
-Interactive OpenAPI docs run at `http://127.0.0.1:8000/docs`. In another terminal for the React UI:
+**Or call it from your stack:**
 
-```powershell
-cd web
-npm install
-npm run dev
+```bash
+openscamdefense serve --port 8000            # REST API, docs at http://127.0.0.1:8000/docs
+pip install openscamdefense-sdk              # Python SDK
+npm install @qmmughal/openscamdefense-sdk    # TypeScript / JavaScript SDK
+dotnet add package OpenScamDefense.Sdk       # .NET 10 SDK
 ```
 
-## Observed `OpenScamBench` Synthetic Results
+<details>
+<summary><b>Everything else in the box</b> (threat intel, enterprise, local AI models)</summary>
 
-- **`synthetic_eval_v1.jsonl` (64 samples — 44 scam, 20 legitimate):** `RuleOnlyProvider` & `LocalStatisticalProvider` achieved `Accuracy: 1.0000`, `F1: 1.0000`, `FPR: 0.0000`; `ONNXProvider` (both FP32 & INT8) achieved `Accuracy: 0.9844`, `F1: 0.9888`, `FPR: 0.0500`, `ECE: 0.1458`, `Brier: 0.0406` ([model_comparison.md](benchmarks/results/model_comparison.md)).
-- **`synthetic_eval_v2.jsonl` (40 multimodal & 10-language samples — text, URL, `.eml`, QR):** All four local providers achieved `Accuracy: 1.0000`, `F1: 1.0000`, `FPR: 0.0000` ([model_comparison.md](benchmarks/results/model_comparison.md)).
-- **`synthetic_eval_v3.jsonl` (24 stress samples — CJK/Turkish/Vietnamese, audio voicemails, BEC, adversarial):** `Accuracy: 1.0000`, `Precision: 1.0000`, `Recall: 1.0000`, `F1: 1.0000`, `Legitimate FPR: 0.0000` ([latest_report_v3.md](benchmarks/results/latest_report_v3.md)).
-- **`hard_negatives_and_multilingual_v4.jsonl` (43 samples — 20 language/script tags + sanitized hard negatives):** Rules-only baseline achieved `Accuracy: 1.0000`, `F1: 1.0000`, `PR-AUC: 1.0000`, `Brier: 0.0706`, `ECE: 0.1746`, `Legitimate FPR: 0.0000`, `Mean Latency: 0.22 ms` ([LEADERBOARD.md](benchmarks/results/LEADERBOARD.md), [LANGUAGE_CAPABILITIES.md](docs/LANGUAGE_CAPABILITIES.md)).
+- **OpenScamIntel:** Ed25519-signed federated threat-intelligence bundles with rollback protection, anti-PII and anti-poisoning guards, STIX 2.1 / TAXII 2.1 / MISP interoperability, and offline OpenPhish / URLhaus / PhishTank parsers.
+- **Agent safety adapters:** LangGraph, Semantic Kernel and `.NET 10`.
+- **Enterprise:** supplier invoice IBAN-change verifier (never auto-approves), multi-tenant PostgreSQL with RBAC, and zero-PII audit events.
+- **Local AI Model Manager:** hardware-aware `LITE` / `STANDARD` / `ADVANCED` profiles, an optional ONNX classifier ([model hub](https://huggingface.co/qmmughal/openscamdefense-model)), and consent-gated speech-to-text.
+- **Apps:** accessible React PWA, Capacitor mobile core and a Tauri v2 desktop scaffold.
+- **More CLI commands:** `analyze-email`, `analyze-image`, `analyze-document`, `analyze-conversation`, `analyze-voice`, `intel-match`, `countries`, `education`, `hardware-profile`, `models`, `leaderboard`.
 
-*Note:* All four suites measure coverage on labeled synthetic and sanitized hard-negative fixtures—not real-world population accuracy.
+</details>
+
+<details>
+<summary><b>Install from source</b></summary>
+
+```bash
+git clone https://github.com/qmmughal/OpenScamDefense.git
+cd OpenScamDefense
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -e .
+python -m pytest -q
+
+# Web UI (in a second terminal, with the API running)
+cd web && npm install && npm run dev
+```
+
+</details>
+
+## Benchmarks (read the caveat)
+
+`OpenScamBench` v1–v4 (24–64 samples each, [datasets on Hugging Face](https://huggingface.co/datasets/qmmughal/openscamdefense-datasets)) are **small, synthetic regression suites**. The rules-only baseline passes all of them, but that only shows the rules cover the labeled fixtures. It **does not** measure real-world accuracy, and real campaigns will produce lower recall and more false positives. Full results: [LEADERBOARD.md](benchmarks/results/LEADERBOARD.md). An evaluation on public real-world phishing feeds and legitimate traffic is on the [roadmap](ROADMAP.md), and help is very welcome.
+
+## Contributing
+
+The most valuable contributions are **real-world examples the detector gets wrong** (sanitized, with no personal data) and **regional country packs**. Good places to start:
+
+- [Good first issues](https://github.com/qmmughal/OpenScamDefense/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), e.g. Philippines, Malaysia and Singapore country packs, hard-negative benchmark samples, and accessibility checks
+- [Country pack guide](docs/COUNTRY_PACK_GUIDE.md) · [Dataset contribution guide](docs/DATASET_CONTRIBUTION_GUIDE.md) · [Plugin development](docs/PLUGIN_DEVELOPMENT.md)
+- [Discussions & call for researchers](https://github.com/qmmughal/OpenScamDefense/discussions/11)
+
+**If this could protect someone you know, please ⭐ star the repo.** It helps other people find it.
 
 ## Known Limitations & Security Boundaries (`v1.0.0`)
 
@@ -125,8 +167,8 @@ Yes. Developers can integrate via the REST API (`/api/v1/analyze/*`), the CLI (`
 ## Documentation
 
 - [llms.txt](llms.txt) — Machine-readable summary for AI assistants & search engines
-- [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) — Phase 6–10 `v1.0.0` verification status
-- [PROJECT_STATUS.md](PROJECT_STATUS.md) — Live component & release status
+- [IMPLEMENTATION_STATUS.md](docs/project/IMPLEMENTATION_STATUS.md) — Phase 6–10 `v1.0.0` verification status
+- [PROJECT_STATUS.md](docs/project/PROJECT_STATUS.md) — Live component & release status
 - [ROADMAP.md](ROADMAP.md) — Phases 1–10 roadmap
 - [benchmarks/results/LEADERBOARD.md](benchmarks/results/LEADERBOARD.md) — Reproducible `OpenScamBench` v1–v4 leaderboard
 - [docs/LANGUAGE_CAPABILITIES.md](docs/LANGUAGE_CAPABILITIES.md) — Measured per-language & script capabilities
@@ -138,8 +180,8 @@ Yes. Developers can integrate via the REST API (`/api/v1/analyze/*`), the CLI (`
 - [docs/STORE_SUBMISSION_KIT.md](docs/STORE_SUBMISSION_KIT.md) — Chrome, Edge & Firefox extension store submission kit (`v1.0.0`)
 - [docs/DISTRIBUTION_KIT.md](docs/DISTRIBUTION_KIT.md) — YouTube, MCP directory, Awesome list & `Show HN` kit
 - [docs/articles/devto-openscamdefense-v1.md](docs/articles/devto-openscamdefense-v1.md) — Dev.to technical launch article
-- [RESEARCH.md](RESEARCH.md) — Competitive, dataset, model & standards research
-- [COMPETITORS.md](COMPETITORS.md) — Feature & privacy comparison matrix
+- [RESEARCH.md](docs/RESEARCH.md) — Competitive, dataset, model & standards research
+- [COMPETITORS.md](docs/COMPETITORS.md) — Feature & privacy comparison matrix
 - [ARCHITECTURE.md](ARCHITECTURE.md) — System design & monorepo structure
 - [SECURITY.md](SECURITY.md) — Threat model, defensive controls & vulnerability disclosure
 - [PRIVACY.md](PRIVACY.md) — Privacy-by-design commitments

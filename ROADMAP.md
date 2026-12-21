@@ -57,3 +57,9 @@
 - [x] **Phase 8 (`v0.8.0`):** `OpenScamIntel` federated Ed25519 threat intel with rollback protection & appeals, 13 country packs, 20 language/script tags, and `OpenScamBench v4` leaderboard (`PR-AUC`, `Brier`, `ECE`)
 - [x] **Phase 9 (`v0.9.0`):** `OpenScamGuard` 10-tool MCP stdio server & LangGraph/SK adapters, opt-in browser real-time protection, mobile core, desktop core & Tauri v2 scaffold, and Python/TS/Browser/`.NET 10` SDKs
 - [x] **Phase 10 (`v1.0.0`):** Family Protection Mode (zero surveillance), Guided Scam Recovery Assistant (8 scenarios), local Education quizzes, Enterprise supplier invoice verifier & multi-tenant PostgreSQL CI, Unified Local Model Manager (`LITE`/`STANDARD`/`ADVANCED`), accessible React dashboard (Large Text, Dark Mode, High Contrast, RTL, Voice Warnings), and contributor guides
+
+## Post-`v1.0.0` (Next)
+
+- [ ] **Real-world URL & text benchmark:** Evaluate offline detectors against public real-world phishing feeds (e.g. PhishTank / OpenPhish / URLhaus) paired with top-ranked legitimate domains (e.g. Tranco) and publish honest recall/FPR numbers alongside `OpenScamBench`.
+- [ ] **Browser extension store releases:** Publish signed Chrome Web Store, Edge Add-ons, and Firefox AMO listings.
+- [ ] **Expanded regional country packs & hard negatives:** Community-contributed regional scam patterns (PH, MY, SG, and more) and sanitized real-world false-positive/false-negative regression samples.
