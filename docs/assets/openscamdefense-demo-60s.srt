@@ -1,0 +1,49 @@
+1
+00:00:00,000 --> 00:00:05,000
+OpenScamDefense v1.0.0 — Apache 2.0, local-first scam and phishing defense.
+Zero cloud uploads, zero telemetry, and no mandatory paid AI APIs.
+
+2
+00:00:05,000 --> 00:00:13,000
+Step 1: Paste a suspicious bank SMS. OpenScamDefense flags it as CRITICAL (84/100)
+with plain-language evidence — completely locally inside the browser.
+
+3
+00:00:13,000 --> 00:00:19,000
+Step 2: Offline lookalike URL inspection detects typosquatting and risky TLDs
+without ever opening or fetching the destination website.
+
+4
+00:00:19,000 --> 00:00:25,000
+Step 3: A legitimate 2FA notice scores LOW — and OpenScamDefense explicitly states
+that a low score is never a guarantee of safety.
+
+5
+00:00:25,000 --> 00:00:32,000
+Step 4: The multi-turn conversation timeline spots rapport grooming,
+secrecy requests, fake emergencies, and payment escalation across messages.
+
+6
+00:00:32,000 --> 00:00:38,000
+Step 5: 13 regional country packs and 20 language and script tags cover
+local scams including Urdu, Roman Urdu, Hindi, Arabic, Bengali, and Swahili.
+
+7
+00:00:38,000 --> 00:00:44,000
+Step 6: Dark Mode and the 8-scenario Guided Recovery Assistant provide calm,
+country-specific steps without ever collecting passwords, OTPs, or seed phrases.
+
+8
+00:00:44,000 --> 00:00:50,000
+Step 7: OpenScamGuard, a 10-tool MCP server for AI agents, blocks seed-phrase
+leaks and enforces human approval even when risk scores are low.
+
+9
+00:00:50,000 --> 00:00:55,000
+The CLI analyzes URLs offline with zero outbound socket or DNS requests,
+returning structured indicators, actions, and safety limitations.
+
+10
+00:00:55,000 --> 00:01:00,000
+Install v1.0.0 on PyPI, NuGet (.NET 10), and npm — try the live demo on
+Hugging Face Spaces or contribute on GitHub.

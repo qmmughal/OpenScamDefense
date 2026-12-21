@@ -22,8 +22,8 @@
 
 <p align="center">
   <a href="docs/assets/openscamdefense-demo-60s.mp4">Watch the 60-second walkthrough (MP4, 1.5 MB)</a> &bull;
-  <a href="https://huggingface.co/spaces/qmmughal/OpenScamDefense">Try the live zero-upload browser demo</a> &bull;
-  <a href="docs/LAUNCH_POSTS.md">Community launch kit</a>
+  <a href="https://huggingface.co/spaces/qmmughal/OpenScamDefense">Live zero-upload browser demo</a> &bull;
+  <a href="https://github.com/qmmughal/OpenScamDefense/discussions/11">Discussions &amp; Researcher Call</a>
 </p>
 
 ## Live Ecosystem & Installations
@@ -134,6 +134,10 @@ Yes. Developers can integrate via the REST API (`/api/v1/analyze/*`), the CLI (`
 - [docs/PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md) — Writing custom `BaseDetector` plugins & architecture reference
 - [docs/MODEL_INTEGRATION_GUIDE.md](docs/MODEL_INTEGRATION_GUIDE.md) — Integrating local AI models safely
 - [docs/DATASET_CONTRIBUTION_GUIDE.md](docs/DATASET_CONTRIBUTION_GUIDE.md) — Privacy-safe dataset contribution rules
+- [docs/RESEARCHER_CALL.md](docs/RESEARCHER_CALL.md) — Call for cybersecurity researchers & outreach templates ([Discussions #11](https://github.com/qmmughal/OpenScamDefense/discussions/11))
+- [docs/STORE_SUBMISSION_KIT.md](docs/STORE_SUBMISSION_KIT.md) — Chrome, Edge & Firefox extension store submission kit (`v1.0.0`)
+- [docs/DISTRIBUTION_KIT.md](docs/DISTRIBUTION_KIT.md) — YouTube, MCP directory, Awesome list & `Show HN` kit
+- [docs/articles/devto-openscamdefense-v1.md](docs/articles/devto-openscamdefense-v1.md) — Dev.to technical launch article
 - [RESEARCH.md](RESEARCH.md) — Competitive, dataset, model & standards research
 - [COMPETITORS.md](COMPETITORS.md) — Feature & privacy comparison matrix
 - [ARCHITECTURE.md](ARCHITECTURE.md) — System design & monorepo structure
