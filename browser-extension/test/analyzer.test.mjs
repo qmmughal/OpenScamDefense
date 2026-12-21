@@ -51,3 +51,24 @@ test("manifests enforce minimal permissions, zero history collection, and valid 
     }
   }
 });
+
+test("official regional brand domains are not flagged as lookalikes", () => {
+  for (const url of [
+    "https://www.amazon.co.uk/gp/your-account",
+    "https://www.amazon.de/",
+    "https://accounts.google.co.uk/",
+    "https://www.dhl.de/en/privatkunden.html",
+  ]) {
+    assert.equal(analyzeUrlLocal(url).riskCategory, "low", url);
+  }
+  assert.ok(["high", "critical"].includes(analyzeUrlLocal("https://amaz0n.co.uk/login").riskCategory));
+});
+
+test("'Hi Mum, new number' family impersonation scam is detected", () => {
+  const scam = analyzeTextLocal(
+    "Hey mom, I lost my phone, this is my new number. Can you send 300 dollars for rent today?"
+  );
+  assert.ok(scam.indicators.some((i) => i.id === "family_emergency_new_number"));
+  const benign = analyzeTextLocal("Hi dad can you send me 50 dollars for lunch");
+  assert.ok(!benign.indicators.some((i) => i.id === "family_emergency_new_number"));
+});

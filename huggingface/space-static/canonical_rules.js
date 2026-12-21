@@ -5,7 +5,7 @@ export const CANONICAL_BUNDLE = {
   "rules": [
     {
       "id": "phishing_credential_harvest",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "category": "phishing",
       "severity": "high",
       "weight": 0.62,
@@ -16,7 +16,7 @@ export const CANONICAL_BUNDLE = {
       "patterns": [
         "\\b(?:verify|confirm|re-?activate|unlock|validate|update)\\s+(?:your\\s+)?(?:bank\\s+|online\\s+)?(?:account|identity|login|credentials|billing|payment\\s+details|kyc)\\b",
         "\\b(?:send|reply\\s+with|share|enter|provide|read\\s+back)\\s+(?:the\\s+|your\\s+)?(?:6-?digit\\s+)?(?:otp|one[- ]time\\s+(?:code|passcode|password)|verification\\s+code|2fa\\s+code|pin)\\b",
-        "\\b(?:account|card|wallet)\\s+(?:has\\s+been\\s+|will\\s+be\\s+)?(?:suspended|locked|frozen|restricted|deactivated|compromised)\\b",
+        "\\b(?:account|card|wallet)\\s+(?:is\\s+(?:now\\s+)?|has\\s+been\\s+|will\\s+be\\s+|was\\s+)?(?:suspended|locked|frozen|restricted|deactivated|compromised)\\b",
         "\\bunusual\\s+(?:sign[- ]?in|login|activity)\\s+detected\\b.*\\b(?:verify|click|confirm|secure)\\b"
       ],
       "negativePatterns": [
@@ -148,6 +148,26 @@ export const CANONICAL_BUNDLE = {
       "negativePatterns": []
     },
     {
+      "id": "family_emergency_new_number",
+      "version": "1.0.0",
+      "category": "impersonation",
+      "severity": "high",
+      "weight": 0.66,
+      "correlationGroup": "family_impersonation",
+      "title": "'Hi Mum/Dad, this is my new number' family impersonation",
+      "explanation": "A message claiming to be a child or relative who lost or broke their phone and is texting from a new number, then asking for money, is one of the most common family-impersonation ('Hi Mum') scams.",
+      "action": "Call your family member on the number you already have saved (or ask a question only they would know) before sending any money.",
+      "patterns": [
+        "\\b(?:(?:lost|broke|dropped|smashed|cracked)\\s+my\\s+(?:old\\s+)?(?:phone|mobile)|new\\s+(?:phone\\s+)?number|my\\s+new\\s+(?:phone|mobile))\\b.{0,160}\\b(?:send|transfer|lend|wire|pay|borrow|need)\\b.{0,50}(?:money|cash|rent|bill|invoice|[$£€]\\s?\\d|\\d{2,}\\s*(?:dollars|pounds|euros|rupees|rs\\b|usd|gbp|eur))",
+        "\\b(?:my\\s+(?:phone|mobile)\\s+(?:broke|died|got\\s+(?:stolen|broken|damaged)|is\\s+(?:broken|dead|damaged))|(?:a\\s+)?friend'?s\\s+(?:phone|mobile)|borrowed\\s+(?:phone|mobile))\\b.{0,160}\\b(?:send|transfer|lend|wire|pay|borrow|need)\\b.{0,50}(?:money|cash|rent|bill|invoice|[$£€]\\s?\\d|\\d{2,}\\s*(?:dollars|pounds|euros|rupees|rs\\b|usd|gbp|eur))",
+        "\\b(?:can'?t|cannot|unable\\s+to)\\s+(?:call|talk|speak)\\b.{0,80}\\b(?:new\\s+number|lost\\s+my\\s+phone|broke\\s+my\\s+phone)\\b"
+      ],
+      "negativePatterns": [
+        "\\b(?:never|will\\s+not|won'?t)\\s+(?:ask|text|message)\\b.{0,60}\\b(?:money|new\\s+number)\\b",
+        "\\bbeware\\b.{0,80}\\b(?:hi\\s+mum|new\\s+number)\\b"
+      ]
+    },
+    {
       "id": "fake_shopping_marketplace",
       "version": "1.0.0",
       "category": "fake_shopping",
@@ -166,7 +186,7 @@ export const CANONICAL_BUNDLE = {
     },
     {
       "id": "social_engineering_urgency_prize",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "social_engineering",
       "severity": "medium",
       "weight": 0.42,
@@ -175,7 +195,7 @@ export const CANONICAL_BUNDLE = {
       "explanation": "Artificial deadlines ('within 2 hours', 'final warning') or claims that you won a lottery you never entered are designed to trigger panic or excitement before you verify.",
       "action": "Slow down and take 10 minutes to verify independently before taking any action.",
       "patterns": [
-        "\\b(?:act\\s+immediately|urgent\\s+action\\s+required|final\\s+warning|within\\s+(?:1|2|24)\\s+hours?|expires?\\s+today|immediate\\s+attention)\\b",
+        "\\b(?:act\\s+immediately|urgent\\s+action\\s+required|final\\s+warning|within\\s+(?:1|2|24)\\s+hours?|expires?\\s+today|immediate\\s+attention)\\b|^\\s*urgent\\s*[:!]",
         "\\b(?:congratulations|you\\s+have\\s+been\\s+selected|claim\\s+your\\s+(?:prize|winnings|inheritance|grant))\\b.{0,50}\\b(?:winner|lottery|sweepstakes|million|claim\\s+now)\\b",
         "\\bdo\\s+not\\s+(?:tell|inform|contact)\\s+(?:anyone|your\\s+bank|family)\\b"
       ],
@@ -410,6 +430,77 @@ export const CANONICAL_BUNDLE = {
     "facebook.com": "Facebook",
     "linkedin.com": "LinkedIn",
     "github.com": "GitHub"
+  },
+  "officialDomainAliases": {
+    "amazon.com": [
+      "amazon.co.uk",
+      "amazon.de",
+      "amazon.fr",
+      "amazon.it",
+      "amazon.es",
+      "amazon.nl",
+      "amazon.se",
+      "amazon.pl",
+      "amazon.ca",
+      "amazon.com.mx",
+      "amazon.com.br",
+      "amazon.co.jp",
+      "amazon.in",
+      "amazon.com.au",
+      "amazon.sg",
+      "amazon.ae",
+      "amazon.sa",
+      "amazon.eg",
+      "amazon.com.tr",
+      "amazonaws.com"
+    ],
+    "google.com": [
+      "google.co.uk",
+      "google.de",
+      "google.fr",
+      "google.it",
+      "google.es",
+      "google.ca",
+      "google.com.au",
+      "google.co.in",
+      "google.com.pk",
+      "google.co.jp",
+      "google.com.br",
+      "google.com.mx",
+      "google.com.tr",
+      "google.com.sa",
+      "google.ae",
+      "google.co.id",
+      "google.com.ng",
+      "googleapis.com",
+      "googleusercontent.com",
+      "googlemail.com"
+    ],
+    "microsoft.com": [
+      "microsoftonline.com",
+      "microsoft365.com"
+    ],
+    "paypal.com": [
+      "paypal.me",
+      "paypalobjects.com"
+    ],
+    "facebook.com": [
+      "facebook.net"
+    ],
+    "whatsapp.com": [
+      "whatsapp.net"
+    ],
+    "github.com": [
+      "githubusercontent.com",
+      "githubassets.com"
+    ],
+    "dhl.com": [
+      "dhl.de",
+      "dhl.co.uk"
+    ],
+    "binance.com": [
+      "binance.us"
+    ]
   },
   "urlShorteners": [
     "bit.ly",

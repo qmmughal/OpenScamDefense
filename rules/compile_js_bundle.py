@@ -58,6 +58,7 @@ def build_js_source() -> str:
         "bundleVersion": core.get("bundle_version", "1.1.0"),
         "rules": compiled_rules,
         "protectedDomains": brands["protected_domains"],
+        "officialDomainAliases": brands.get("official_domain_aliases", {}),
         "urlShorteners": brands["url_shorteners"],
         "suspiciousTlds": brands["suspicious_tlds"],
         "authKeywords": brands["auth_keywords"],

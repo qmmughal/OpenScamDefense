@@ -28,6 +28,17 @@
     "linkedin.com": "LinkedIn",
     "github.com": "GitHub"
   },
+  "official_domain_aliases": {
+    "amazon.com": ["amazon.co.uk", "amazon.de", "amazon.fr", "amazon.it", "amazon.es", "amazon.nl", "amazon.se", "amazon.pl", "amazon.ca", "amazon.com.mx", "amazon.com.br", "amazon.co.jp", "amazon.in", "amazon.com.au", "amazon.sg", "amazon.ae", "amazon.sa", "amazon.eg", "amazon.com.tr", "amazonaws.com"],
+    "google.com": ["google.co.uk", "google.de", "google.fr", "google.it", "google.es", "google.ca", "google.com.au", "google.co.in", "google.com.pk", "google.co.jp", "google.com.br", "google.com.mx", "google.com.tr", "google.com.sa", "google.ae", "google.co.id", "google.com.ng", "googleapis.com", "googleusercontent.com", "googlemail.com"],
+    "microsoft.com": ["microsoftonline.com", "microsoft365.com"],
+    "paypal.com": ["paypal.me", "paypalobjects.com"],
+    "facebook.com": ["facebook.net"],
+    "whatsapp.com": ["whatsapp.net"],
+    "github.com": ["githubusercontent.com", "githubassets.com"],
+    "dhl.com": ["dhl.de", "dhl.co.uk"],
+    "binance.com": ["binance.us"]
+  },
   "url_shorteners": [
     "bit.ly",
     "tinyurl.com",
