@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.1] - 2026-12-22 (Real-World URL Benchmark, False-Positive Fixes & README Refresh)
+
+### Added
+- **Reproducible Real-World Offline URL Benchmark (`benchmarks/real_world_url_eval.py`)**: Evaluates strictly offline lexical URL detection (zero network calls, zero threat feeds loaded) against 4,300 live URLs from **OpenPhish** (300), **PhishTank** (2,000), and **Tranco Top 2,000** legitimate domains, publishing honest precision, recall, F1, PR-AUC, latency, PaaS failure-mode analysis, and remaining benign false positives in `benchmarks/results/REAL_WORLD_URL_BENCHMARK.md` without committing active phishing URLs.
+- **"Hi Mum / New Number" Family Impersonation Detection (`family_emergency_new_number`)**: Detects lost/broken-phone new-number money requests across Python, browser extension, Hugging Face Space, and mobile runtimes, with negative guards for scam-awareness warnings and benign family texts.
+- **Regression & Benchmark Test Suites (`tests/test_real_world_regressions.py`, `tests/test_real_world_url_eval.py`)**: Enforces zero-network benchmark execution, no live phishing URLs leaked into reports, official regional domain handling, and family impersonation coverage.
+
+### Fixed
+- **Official Regional & First-Party Brand Domains**: Added `official_domain_aliases` (e.g., `amazon.co.uk`, `amazon.de`, `google.co.uk`, `dhl.de`, `microsoftonline.com`, `google-analytics.com`, `github.io`) and closed ICANN brand gTLDs (`official_brand_tlds`: `.google`, `.microsoft`, `.apple`, `.amazon`, `.netflix`) across Python, JS, and mobile runtimes — cutting Tranco Top 2,000 `HIGH+` false-positive rate from `1.85%` to `0.10%` while keeping lookalikes like `amaz0n.co.uk` and `evil-paypal.github.io` flagged.
+- **Verified `.gov` / `.mil` Typosquat Guard**: Prevented verified federal domains such as `usgs.gov` from firing fuzzy typosquat alerts against `.com` commercial brands (`usps.com`).
+- **Offline PSL Multi-Label Suffixes**: Added missing standard multi-label ccTLDs (`com.hk`, `com.tw`, `co.kr`, `co.il`, `co.th`, `com.co`, etc.) in `rules/common/public_suffix_subset.json`.
+- **Present-Tense Phishing & `URGENT:` Prefix**: Updated `phishing_credential_harvest` to match `"account is suspended"` and `social_engineering_urgency_prize` to match leading `"URGENT:"`.
+
+### Changed
+- **README & Repository Polish**: Rewrote `README.md` with a concise value proposition, cross-platform (`bash`) quickstart with sample CLI output, competitor comparison table, and upfront real-world benchmark numbers; moved internal planning/audit docs into `docs/project/` and `RESEARCH.md` / `COMPETITORS.md` into `docs/`; added a `★ Star on GitHub` link to the Hugging Face Space.
+
 ## [1.0.0] - 2026-12-20 (Phases 6–10 — Global Open-Source Scam Protection Platform)
 
 ### Added
