@@ -42,3 +42,6 @@ desktop/src-tauri/target/
 Thumbs.db
 .vscode/
 .idea/
+
+# Downloaded public benchmark feed cache (never commit live phishing URLs)
+benchmarks/.cache/

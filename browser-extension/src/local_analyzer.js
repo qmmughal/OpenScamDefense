@@ -5,6 +5,7 @@ const OFFICIAL_DOMAINS = new Set([
   ...Object.keys(CANONICAL_BUNDLE.protectedDomains),
   ...Object.values(CANONICAL_BUNDLE.officialDomainAliases || {}).flat(),
 ]);
+const OFFICIAL_BRAND_TLDS = new Set(CANONICAL_BUNDLE.officialBrandTlds || []);
 const BRAND_ENTRIES = Object.entries(CANONICAL_BUNDLE.protectedDomains).map(([domain, name]) => ({
   label: domain.split(".")[0],
   domain,
@@ -287,7 +288,7 @@ export function inspectUrlOffline(rawUrl, indicators, evidence) {
     evidence.push({ indicatorId: "url_unicode_homograph", snippet: `${rawHost} -> ${decodedHost}` });
   }
 
-  const isOfficial = OFFICIAL_DOMAINS.has(registrable);
+  const isOfficial = OFFICIAL_DOMAINS.has(registrable) || OFFICIAL_BRAND_TLDS.has(tld);
   if (decodedHost && !isOfficial) {
     const mainLabel = skeletonAscii(registrable.split(".")[0]);
     const hostSkel = skeletonAscii(decodedHost);
@@ -327,6 +328,9 @@ export function inspectUrlOffline(rawUrl, indicators, evidence) {
         evidence.push({ indicatorId: "url_brand_lookalike_exact", snippet: registrable });
         matchedBrand = true;
         break;
+      }
+      if ((tld === "gov" || tld === "mil") && !brand.domain.endsWith(`.${tld}`)) {
+        continue;
       }
       if (dist === 1 || (dist === 2 && (brand.label.length >= 7 || (isIdn && brand.label.length >= 6)))) {
         indicators.push({

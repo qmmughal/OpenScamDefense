@@ -59,6 +59,7 @@ def build_js_source() -> str:
         "rules": compiled_rules,
         "protectedDomains": brands["protected_domains"],
         "officialDomainAliases": brands.get("official_domain_aliases", {}),
+        "officialBrandTlds": brands.get("official_brand_tlds", []),
         "urlShorteners": brands["url_shorteners"],
         "suspiciousTlds": brands["suspicious_tlds"],
         "authKeywords": brands["auth_keywords"],
