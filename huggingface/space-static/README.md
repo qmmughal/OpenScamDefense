@@ -18,7 +18,7 @@ tags:
 - cybersecurity
 ---
 
-# OpenScamDefense v1.0.0 — Browser-Local Scam Protection Suite
+# OpenScamDefense v1.0.1 — Browser-Local Scam Protection Suite
 
 100% client-side, privacy-preserving scam, phishing URL, conversation, regional country-pack (13 regions / 20 language tags), family safety, guided recovery (8 scenarios), awareness quiz, and AI agent guard playground running directly inside your browser with **zero server uploads** and **zero automatic URL visits**.
 
