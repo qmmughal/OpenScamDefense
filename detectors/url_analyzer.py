@@ -34,6 +34,7 @@ _OFFICIAL_DOMAIN_ALIASES: Dict[str, str] = {
     for alias in aliases
 }
 OFFICIAL_REGISTRABLE_DOMAINS: Set[str] = set(_PROTECTED_DOMAINS) | set(_OFFICIAL_DOMAIN_ALIASES)
+_OFFICIAL_BRAND_TLDS: Set[str] = set(_BRAND_BUNDLE.get("official_brand_tlds", []))  # type: ignore[arg-type]
 _URL_SHORTENERS: Set[str] = set(_BRAND_BUNDLE.get("url_shorteners", []))  # type: ignore[arg-type]
 _SUSPICIOUS_TLDS: Set[str] = set(_BRAND_BUNDLE.get("suspicious_tlds", []))  # type: ignore[arg-type]
 _AUTH_KEYWORDS: Set[str] = set(_BRAND_BUNDLE.get("auth_keywords", []))  # type: ignore[arg-type]
@@ -76,8 +77,8 @@ def _skeleton_ascii(label: str) -> str:
     return skeleton_ascii(label)
 
 
-def _is_official_domain(registrable_domain: str) -> bool:
-    return registrable_domain in OFFICIAL_REGISTRABLE_DOMAINS
+def _is_official_domain(registrable_domain: str, tld: str = "") -> bool:
+    return registrable_domain in OFFICIAL_REGISTRABLE_DOMAINS or (bool(tld) and tld in _OFFICIAL_BRAND_TLDS)
 
 
 class OfflineURLDetector(BaseDetector):
@@ -259,7 +260,7 @@ class OfflineURLDetector(BaseDetector):
         registrable = info.registrable_domain
         labels = [lbl for lbl in decoded_host.split(".") if lbl]
         tld = info.tld
-        is_official = _is_official_domain(registrable)
+        is_official = _is_official_domain(registrable, tld)
         reg_main_label = registrable.split(".")[0] if registrable else ""
 
         if not is_official and reg_main_label:
@@ -300,6 +301,8 @@ class OfflineURLDetector(BaseDetector):
                     )
                     matched_typosquat = True
                     break
+                if tld in {"gov", "mil"} and not official_dom.endswith(f".{tld}"):
+                    continue
                 if dist == 1 or (dist == 2 and (len(brand_label) >= 7 or (info.is_idn and len(brand_label) >= 6))):
                     _add(
                         "url_brand_typosquat",

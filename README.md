@@ -129,9 +129,24 @@ cd web && npm install && npm run dev
 
 </details>
 
-## Benchmarks (read the caveat)
+## Benchmarks
 
-`OpenScamBench` v1–v4 (24–64 samples each, [datasets on Hugging Face](https://huggingface.co/datasets/qmmughal/openscamdefense-datasets)) are **small, synthetic regression suites**. The rules-only baseline passes all of them, but that only shows the rules cover the labeled fixtures. It **does not** measure real-world accuracy, and real campaigns will produce lower recall and more false positives. Full results: [LEADERBOARD.md](benchmarks/results/LEADERBOARD.md). An evaluation on public real-world phishing feeds and legitimate traffic is on the [roadmap](ROADMAP.md), and help is very welcome.
+### Real-World Offline URL Evaluation (4,300 live URLs, zero threat feeds)
+
+Evaluated strictly offline with lexical rules only (zero network calls, zero threat-intel feeds loaded) against **2,000 Tranco top legitimate domains**, **300 active OpenPhish URLs**, and **2,000 recent verified PhishTank URLs** ([full report & reproduce command](benchmarks/results/REAL_WORLD_URL_BENCHMARK.md)):
+
+| Split | Samples | Flagged (`MODERATE+`) | Flagged (`HIGH+`) | Mean Latency |
+| :--- | ---: | ---: | ---: | ---: |
+| **Tranco Top 2,000** (benign — lower is better) | 2,000 | **1.00% FPR** *(0.80% excl. URL shorteners)* | **0.10% FPR** | 0.85 ms |
+| **OpenPhish** (active phishing) | 300 | **34.67% recall** | 8.00% recall | 1.93 ms |
+| **PhishTank** (verified phishing) | 2,000 | **40.10% recall** | 2.10% recall | 1.17 ms |
+| **Combined** (`MODERATE+` / `PR-AUC 0.6448`) | 4,300 | **97.84% precision · 39.39% recall · 0.5617 F1** | 97.06% prec · 2.87% rec | ~1.1 ms |
+
+Why does pure offline URL inspection miss ~60% of live phishing URLs? **65.3% of missed OpenPhish URLs** were hosted on legitimate PaaS platforms (`pages.dev`, `vercel.app`, `blogspot.com`) with no brand typosquatting in the hostname — an inherent ceiling of URL-only lexical heuristics. That is why OpenScamDefense pairs URL checks with message/email/screenshot context and opt-in local threat-intel feeds (`OpenScamIntel`), and openly lists every remaining Tranco false positive in [REAL_WORLD_URL_BENCHMARK.md](benchmarks/results/REAL_WORLD_URL_BENCHMARK.md).
+
+### Synthetic Regression Suites (`OpenScamBench v1–v4`)
+
+`OpenScamBench` v1–v4 (24–64 samples each, [datasets on Hugging Face](https://huggingface.co/datasets/qmmughal/openscamdefense-datasets)) are **small, synthetic regression suites**. Passing them verifies rule coverage on labeled fixtures — **not** real-world population accuracy. Full results: [LEADERBOARD.md](benchmarks/results/LEADERBOARD.md).
 
 ## Contributing
 
@@ -170,7 +185,8 @@ Yes. Developers can integrate via the REST API (`/api/v1/analyze/*`), the CLI (`
 - [IMPLEMENTATION_STATUS.md](docs/project/IMPLEMENTATION_STATUS.md) — Phase 6–10 `v1.0.0` verification status
 - [PROJECT_STATUS.md](docs/project/PROJECT_STATUS.md) — Live component & release status
 - [ROADMAP.md](ROADMAP.md) — Phases 1–10 roadmap
-- [benchmarks/results/LEADERBOARD.md](benchmarks/results/LEADERBOARD.md) — Reproducible `OpenScamBench` v1–v4 leaderboard
+- [benchmarks/results/REAL_WORLD_URL_BENCHMARK.md](benchmarks/results/REAL_WORLD_URL_BENCHMARK.md) — Real-world offline URL benchmark (OpenPhish + PhishTank + Tranco Top 2,000)
+- [benchmarks/results/LEADERBOARD.md](benchmarks/results/LEADERBOARD.md) — Reproducible synthetic `OpenScamBench` v1–v4 leaderboard
 - [docs/LANGUAGE_CAPABILITIES.md](docs/LANGUAGE_CAPABILITIES.md) — Measured per-language & script capabilities
 - [docs/COUNTRY_PACK_GUIDE.md](docs/COUNTRY_PACK_GUIDE.md) — Contributing regional country packs
 - [docs/PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md) — Writing custom `BaseDetector` plugins & architecture reference

@@ -452,7 +452,14 @@ export const CANONICAL_BUNDLE = {
       "amazon.sa",
       "amazon.eg",
       "amazon.com.tr",
-      "amazonaws.com"
+      "amazonaws.com",
+      "amazon.co.za",
+      "amazon.dev",
+      "amazonvideo.com",
+      "amazon-adsystem.com",
+      "amazontrust.com",
+      "amazonalexa.com",
+      "amazonaws.com.cn"
     ],
     "google.com": [
       "google.co.uk",
@@ -474,11 +481,24 @@ export const CANONICAL_BUNDLE = {
       "google.com.ng",
       "googleapis.com",
       "googleusercontent.com",
-      "googlemail.com"
+      "googlemail.com",
+      "google.cn",
+      "google.com.hk",
+      "google.ru",
+      "googlevideo.com",
+      "google-analytics.com",
+      "googletagmanager.com",
+      "googlesyndication.com",
+      "googleadservices.com",
+      "googletagservices.com",
+      "googledomains.com",
+      "googleblog.com",
+      "googlezip.net"
     ],
     "microsoft.com": [
       "microsoftonline.com",
-      "microsoft365.com"
+      "microsoft365.com",
+      "microsoftpersonalcontent.com"
     ],
     "paypal.com": [
       "paypal.me",
@@ -492,7 +512,8 @@ export const CANONICAL_BUNDLE = {
     ],
     "github.com": [
       "githubusercontent.com",
-      "githubassets.com"
+      "githubassets.com",
+      "github.io"
     ],
     "dhl.com": [
       "dhl.de",
@@ -500,8 +521,22 @@ export const CANONICAL_BUNDLE = {
     ],
     "binance.com": [
       "binance.us"
+    ],
+    "apple.com": [
+      "apple-dns.net",
+      "apple-cloudkit.com"
+    ],
+    "netflix.com": [
+      "netflix.net"
     ]
   },
+  "officialBrandTlds": [
+    "google",
+    "microsoft",
+    "apple",
+    "amazon",
+    "netflix"
+  ],
   "urlShorteners": [
     "bit.ly",
     "tinyurl.com",
@@ -714,6 +749,18 @@ export const CANONICAL_BUNDLE = {
     "azurewebsites.net",
     "herokuapp.com",
     "blogspot.com",
-    "s3.amazonaws.com"
+    "s3.amazonaws.com",
+    "com.hk",
+    "org.hk",
+    "gov.hk",
+    "edu.hk",
+    "com.tw",
+    "org.tw",
+    "gov.tw",
+    "com.ua",
+    "co.kr",
+    "co.il",
+    "co.th",
+    "com.co"
   ]
 };

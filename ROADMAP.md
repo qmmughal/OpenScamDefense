@@ -60,6 +60,7 @@
 
 ## Post-`v1.0.0` (Next)
 
-- [ ] **Real-world URL & text benchmark:** Evaluate offline detectors against public real-world phishing feeds (e.g. PhishTank / OpenPhish / URLhaus) paired with top-ranked legitimate domains (e.g. Tranco) and publish honest recall/FPR numbers alongside `OpenScamBench`.
+- [x] **Real-world URL benchmark:** Reproducible offline evaluator (`benchmarks/real_world_url_eval.py`) tested on 4,300 live URLs from OpenPhish, PhishTank, and Tranco Top 2,000 (`benchmarks/results/REAL_WORLD_URL_BENCHMARK.md`).
+- [ ] **Real-world text/SMS benchmark:** Evaluate offline text & email detectors against public real-world phishing/smishing corpora paired with legitimate messages.
 - [ ] **Browser extension store releases:** Publish signed Chrome Web Store, Edge Add-ons, and Firefox AMO listings.
 - [ ] **Expanded regional country packs & hard negatives:** Community-contributed regional scam patterns (PH, MY, SG, and more) and sanitized real-world false-positive/false-negative regression samples.

@@ -36,11 +36,18 @@ class TestOfficialRegionalDomains(unittest.TestCase):
             "https://www.amazon.co.jp/",
             "https://www.amazon.in/",
             "https://www.amazon.com.au/",
+            "https://www.amazon.dev/",
             "https://accounts.google.co.uk/",
             "https://www.google.com.pk/",
+            "https://www.google.com.hk/",
+            "https://dns.google/",
+            "https://cloud.microsoft/",
+            "https://safebrowsing.apple/",
+            "https://www.usgs.gov/",
             "https://login.microsoftonline.com/",
             "https://paypal.me/someone",
             "https://www.dhl.de/en/privatkunden.html",
+            "https://github.io/",
             "https://raw.githubusercontent.com/qmmughal/OpenScamDefense/main/README.md",
         ):
             with self.subTest(url=url):
@@ -52,6 +59,7 @@ class TestOfficialRegionalDomains(unittest.TestCase):
             "https://amazon-co-uk.verify-login.xyz/signin",
             "https://paypa1.com/",
             "https://amazon.co.uk.account-verify.top/login",
+            "https://evil-paypal.github.io/signin",
         ):
             with self.subTest(url=url):
                 self.assertTrue(self._ids(url) & _IMPERSONATION_IDS, url)
