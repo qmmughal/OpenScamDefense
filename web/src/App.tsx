@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   analyzeAudioTranscript,
   analyzeCombined,
@@ -88,8 +88,40 @@ const SAFE_EXAMPLES = [
   },
 ];
 
+const TABS = [
+  ["text", "Check a Message"],
+  ["url", "Check a Link (URL)"],
+  ["email", "Check an Email"],
+  ["image", "Scan Screenshot / QR"],
+  ["audio", "Call / Voicemail"],
+  ["conversation", "Conversation"],
+  ["document", "Document"],
+  ["combined", "Message + Link"],
+  ["intel", "Threat Intel"],
+  ["models", "Local Models"],
+  ["family", "Family Mode"],
+  ["recovery", "Recovery"],
+  ["education", "Education"],
+  ["history", "Saved History"],
+  ["settings", "Privacy & Settings"],
+] as const;
+
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("text");
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = TABS.length - 1;
+    let next: number | null = null;
+    if (event.key === "ArrowRight") next = index === last ? 0 : index + 1;
+    else if (event.key === "ArrowLeft") next = index === 0 ? last : index - 1;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = last;
+    if (next === null) return;
+    event.preventDefault();
+    setActiveTab(TABS[next][0]);
+    setErrorMsg(null);
+    tabRefs.current[next]?.focus();
+  };
   const [textInput, setTextInput] = useState("");
   const [urlInput, setUrlInput] = useState("");
   const [emailInput, setEmailInput] = useState("");
@@ -321,32 +353,21 @@ export function App() {
         </div>
       </header>
 
-      <main id="main-content" className="container main-content">
+      <main id="main-content" className="container main-content" tabIndex={-1}>
         <nav className="tabs" role="tablist" aria-label="Check mode">
-          {(
-            [
-              ["text", "Check a Message"],
-              ["url", "Check a Link (URL)"],
-              ["email", "Check an Email"],
-              ["image", "Scan Screenshot / QR"],
-              ["audio", "Call / Voicemail"],
-              ["conversation", "Conversation"],
-              ["document", "Document"],
-              ["combined", "Message + Link"],
-              ["intel", "Threat Intel"],
-              ["models", "Local Models"],
-              ["family", "Family Mode"],
-              ["recovery", "Recovery"],
-              ["education", "Education"],
-              ["history", "Saved History"],
-              ["settings", "Privacy & Settings"],
-            ] as const
-          ).map(([id, label]) => (
+          {TABS.map(([id, label], index) => (
             <button
               key={id}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
+              id={`tab-${id}`}
               type="button"
               role="tab"
               aria-selected={activeTab === id}
+              aria-controls="main-content"
+              tabIndex={activeTab === id ? 0 : -1}
+              onKeyDown={(event) => onTabKeyDown(event, index)}
               className={activeTab === id ? "tab active" : "tab"}
               onClick={() => {
                 setActiveTab(id);
