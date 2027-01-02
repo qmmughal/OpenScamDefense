@@ -131,18 +131,24 @@ cd web && npm install && npm run dev
 
 ## Benchmarks
 
-### Real-World Offline URL Evaluation (4,300 live URLs, zero threat feeds)
+### Real-World Offline URL Evaluation (4,229 live URLs, zero threat feeds)
 
-Evaluated strictly offline with lexical rules only (zero network calls, zero threat-intel feeds loaded) against **2,000 Tranco top legitimate domains**, **300 active OpenPhish URLs**, and **2,000 recent verified PhishTank URLs** ([full report & reproduce command](benchmarks/results/REAL_WORLD_URL_BENCHMARK.md)):
+Evaluated strictly offline with lexical rules only (zero network calls, zero threat-intel feeds loaded) against **2,000 Tranco top legitimate domains**, **236 active OpenPhish URLs**, and **2,000 recent verified PhishTank URLs** ([full report & reproduce command](benchmarks/results/REAL_WORLD_URL_BENCHMARK.md)):
 
 | Split | Samples | Flagged (`MODERATE+`) | Flagged (`HIGH+`) | Mean Latency |
 | :--- | ---: | ---: | ---: | ---: |
-| **Tranco Top 2,000** (benign — lower is better) | 2,000 | **1.00% FPR** *(0.80% excl. URL shorteners)* | **0.10% FPR** | 0.85 ms |
-| **OpenPhish** (active phishing) | 300 | **34.67% recall** | 8.00% recall | 1.93 ms |
-| **PhishTank** (verified phishing) | 2,000 | **40.10% recall** | 2.10% recall | 1.17 ms |
-| **Combined** (`MODERATE+` / `PR-AUC 0.6448`) | 4,300 | **97.84% precision · 39.39% recall · 0.5617 F1** | 97.06% prec · 2.87% rec | ~1.1 ms |
+| **Tranco Top 2,000** (benign — lower is better) | 2,000 | **0.50% FPR** *(0.30% excl. URL shorteners)* | **0.10% FPR** | 0.87 ms |
+| **OpenPhish** (active phishing) | 236 | **36.44% recall** | 18.64% recall | 1.52 ms |
+| **PhishTank** (verified phishing) | 2,000 | **37.90% recall** | 2.50% recall | 1.24 ms |
+| **Combined** (`MODERATE+` / `PR-AUC 0.6367`) | 4,229 | **98.83% precision · 37.86% recall · 0.5475 F1** | 97.92% prec · 4.22% rec | ~1.1 ms |
 
-Why does pure offline URL inspection miss ~60% of live phishing URLs? **65.3% of missed OpenPhish URLs** were hosted on legitimate PaaS platforms (`pages.dev`, `vercel.app`, `blogspot.com`) with no brand typosquatting in the hostname — an inherent ceiling of URL-only lexical heuristics. That is why OpenScamDefense pairs URL checks with message/email/screenshot context and opt-in local threat-intel feeds (`OpenScamIntel`), and openly lists every remaining Tranco false positive in [REAL_WORLD_URL_BENCHMARK.md](benchmarks/results/REAL_WORLD_URL_BENCHMARK.md).
+Why does pure offline URL inspection miss ~60% of live phishing URLs? Roughly a quarter to a third of missed phishing URLs were hosted on legitimate PaaS platforms (`pages.dev`, `vercel.app`, `weebly.com`, `blogspot.com`) with no brand typosquatting in the hostname — an inherent ceiling of URL-only lexical heuristics. That is why OpenScamDefense pairs URL checks with message/email/screenshot context and opt-in local threat-intel feeds (`OpenScamIntel`), and openly lists every remaining Tranco false positive in [REAL_WORLD_URL_BENCHMARK.md](benchmarks/results/REAL_WORLD_URL_BENCHMARK.md).
+
+### Real-World Offline SMS Evaluation (5,574 real messages, UCI SMS Spam Collection)
+
+Evaluated strictly offline on **4,827 legitimate everyday SMS messages** and **747 spam/smishing messages** ([full report & reproduce command](benchmarks/results/REAL_WORLD_TEXT_BENCHMARK.md)):
+
+- **Rules-only baseline (`0.69 ms/msg`):** **`0.00%` benign FPR (`0 / 4,827` false alarms)**, **`100%` precision**, **`50.0%` recall on prize/cash-award scams** (`72 / 144`), and **`11.65%` overall recall** on legacy 2012 UK commercial/shortcode/ringtone SMS spam (which is largely telemarketing ads rather than financial/impersonation scams).
 
 ### Synthetic Regression Suites (`OpenScamBench v1–v4`)
 
@@ -186,6 +192,7 @@ Yes. Developers can integrate via the REST API (`/api/v1/analyze/*`), the CLI (`
 - [PROJECT_STATUS.md](docs/project/PROJECT_STATUS.md) — Live component & release status
 - [ROADMAP.md](ROADMAP.md) — Phases 1–10 roadmap
 - [benchmarks/results/REAL_WORLD_URL_BENCHMARK.md](benchmarks/results/REAL_WORLD_URL_BENCHMARK.md) — Real-world offline URL benchmark (OpenPhish + PhishTank + Tranco Top 2,000)
+- [benchmarks/results/REAL_WORLD_TEXT_BENCHMARK.md](benchmarks/results/REAL_WORLD_TEXT_BENCHMARK.md) — Real-world offline SMS benchmark (5,574 messages, UCI SMS Spam Collection)
 - [benchmarks/results/LEADERBOARD.md](benchmarks/results/LEADERBOARD.md) — Reproducible synthetic `OpenScamBench` v1–v4 leaderboard
 - [docs/LANGUAGE_CAPABILITIES.md](docs/LANGUAGE_CAPABILITIES.md) — Measured per-language & script capabilities
 - [docs/COUNTRY_PACK_GUIDE.md](docs/COUNTRY_PACK_GUIDE.md) — Contributing regional country packs

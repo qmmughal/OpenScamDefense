@@ -68,6 +68,33 @@ def _shannon_entropy(value: str) -> float:
     return -sum((c / length) * math.log2(c / length) for c in counts.values())
 
 
+def _is_randomized_domain_label(label: str) -> bool:
+    """Detect DGA/throwaway randomized domain labels without flagging long English phrases.
+
+    Plain Shannon entropy grows with string length, so normal 18–25 char hyphenated English
+    domains (e.g. ``enable-javascript``, ``firefox-portal-detection``) easily exceed 3.65.
+    Requiring digit-mixing, low vowel density, long consonant clusters, or extreme entropy
+    eliminates English-phrase false positives while keeping random alphanumeric/hex detection.
+    """
+    if len(label) < 14:
+        return False
+    ent = _shannon_entropy(label)
+    if ent < 3.55:
+        return False
+    lower = label.lower()
+    digits = sum(ch.isdigit() for ch in lower)
+    alpha = [ch for ch in lower if ch.isalpha()]
+    vowels = sum(ch in "aeiouy" for ch in alpha)
+    vowel_ratio = (vowels / len(alpha)) if alpha else 0.0
+    has_consonant_run = bool(re.search(r"[bcdfghjklmnpqrstvwxz]{5,}", lower))
+    return (
+        (digits >= 2 and ent >= 3.55)
+        or (vowel_ratio < 0.22 and ent >= 3.60)
+        or (has_consonant_run and ent >= 3.65)
+        or ent >= 4.15
+    )
+
+
 def _extract_registrable_domain(host: str) -> str:
     reg, _, _ = _DEFAULT_PSL.extract_registrable(host)
     return reg
@@ -416,7 +443,7 @@ class OfflineURLDetector(BaseDetector):
                 correlation_group="malware_delivery",
             )
 
-        if not is_official and len(reg_main_label) >= 14 and _shannon_entropy(reg_main_label) >= 3.65:
+        if not is_official and _is_randomized_domain_label(reg_main_label):
             _add(
                 "url_high_entropy_domain",
                 ScamCategory.SUSPICIOUS_URL,

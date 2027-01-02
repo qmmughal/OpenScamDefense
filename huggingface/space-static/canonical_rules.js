@@ -186,7 +186,7 @@ export const CANONICAL_BUNDLE = {
     },
     {
       "id": "social_engineering_urgency_prize",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "category": "social_engineering",
       "severity": "medium",
       "weight": 0.42,
@@ -197,7 +197,10 @@ export const CANONICAL_BUNDLE = {
       "patterns": [
         "\\b(?:act\\s+immediately|urgent\\s+action\\s+required|final\\s+warning|within\\s+(?:1|2|24)\\s+hours?|expires?\\s+today|immediate\\s+attention)\\b|^\\s*urgent\\s*[:!]",
         "\\b(?:congratulations|you\\s+have\\s+been\\s+selected|claim\\s+your\\s+(?:prize|winnings|inheritance|grant))\\b.{0,50}\\b(?:winner|lottery|sweepstakes|million|claim\\s+now)\\b",
-        "\\bdo\\s+not\\s+(?:tell|inform|contact)\\s+(?:anyone|your\\s+bank|family)\\b"
+        "\\bdo\\s+not\\s+(?:tell|inform|contact)\\s+(?:anyone|your\\s+bank|family)\\b",
+        "\\b(?:you\\s+(?:have\\s+|'ve\\s+)?won|you\\s+are\\s+(?:our|a|the)\\s+(?:lucky\\s+)?winner|selected\\s+to\\s+receive)\\b.{0,70}\\b(?:prize|cash|award|reward|lottery|jackpot|voucher|[$£€]\\s?\\d{2,})\\b",
+        "\\b(?:claim\\s+(?:your|ur|this)\\s+(?:free\\s+)?(?:prize|cash|award|reward|winnings|voucher)|call\\s+\\d[\\d\\s\\-]{7,}\\s+to\\s+claim)\\b",
+        "\\b(?:urgent!?|final\\s+notice)\\b.{0,60}\\b(?:you\\s+(?:have\\s+)?won|prize|cash\\s+(?:award|prize)|claim\\s+(?:now|your|ur))\\b"
       ],
       "negativePatterns": []
     },

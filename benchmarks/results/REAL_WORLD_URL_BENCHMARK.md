@@ -1,10 +1,10 @@
 # Real-World Offline URL Benchmark (OpenPhish + PhishTank + Tranco)
 
-- **OpenScamDefense Version**: `1.0.0`
-- **Generated At (UTC)**: `2026-12-21T23:59:25.555295+00:00`
+- **OpenScamDefense Version**: `1.0.1`
+- **Generated At (UTC)**: `2027-01-02T14:58:49.212441+00:00`
 - **Python / Platform**: `Python 3.12.16` on `Linux 6.18.65 (x86_64)`
 - **Configuration**: Strictly offline lexical rules only (DetectionPipeline(), zero threat-intel feeds, zero network requests during evaluation)
-- **Total Evaluated URLs**: `4,300` (`2,000` Tranco top legitimate domains + `2,300` unique live phishing URLs)
+- **Total Evaluated URLs**: `4,229` (`2,000` Tranco top legitimate domains + `2,229` unique live phishing URLs)
 
 > [!NOTE]
 > Unlike `OpenScamBench v1–v4` (small synthetic regression fixtures), this benchmark tests **unseen, live public phishing feeds** against **top-ranked legitimate domains** with **zero threat-intel feeds loaded** and **zero outbound network requests**. Active phishing URLs are never written into this report.
@@ -13,56 +13,46 @@
 
 | Dataset | Role | Samples | Flagged `MODERATE+` | Flagged `HIGH+` | Mean Latency | P95 Latency |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| **Tranco Top 2,000** | Benign (lower is better) | 2,000 | 20 (1.00% FPR; 0.80% excl. URL shorteners) | 2 (0.10% FPR) | 0.85 ms | 1.32 ms |
-| **OpenPhish** | Active phishing (higher is better) | 300 | 104 (34.67% recall) | 24 (8.00% recall) | 1.93 ms | 3.21 ms |
-| **PhishTank** | Verified phishing (higher is better) | 2,000 | 802 (40.10% recall) | 42 (2.10% recall) | 1.17 ms | 2.15 ms |
+| **Tranco Top 2,000** | Benign (lower is better) | 2,000 | 10 (0.50% FPR; 0.30% excl. URL shorteners) | 2 (0.10% FPR) | 0.87 ms | 1.36 ms |
+| **OpenPhish** | Active phishing (higher is better) | 236 | 86 (36.44% recall) | 44 (18.64% recall) | 1.52 ms | 2.98 ms |
+| **PhishTank** | Verified phishing (higher is better) | 2,000 | 758 (37.90% recall) | 50 (2.50% recall) | 1.24 ms | 2.45 ms |
 
 ## Combined Classification Metrics
 
-- **PR-AUC**: `0.6448`
+- **PR-AUC**: `0.6367`
 
 | Operating Threshold | Precision | Recall | F1 | Benign FPR | TP | FP | TN | FN |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **`MODERATE+` (score >= 25)** | 0.9784 | 0.3939 | 0.5617 | 0.0100 | 906 | 20 | 1980 | 1394 |
-| **`HIGH+` (score >= 55)** | 0.9706 | 0.0287 | 0.0557 | 0.0010 | 66 | 2 | 1998 | 2234 |
+| **`MODERATE+` (score >= 25)** | 0.9883 | 0.3786 | 0.5475 | 0.0050 | 844 | 10 | 1990 | 1385 |
+| **`HIGH+` (score >= 55)** | 0.9792 | 0.0422 | 0.0809 | 0.0010 | 94 | 2 | 1998 | 2135 |
 
 ## Why Offline Lexical Rules Miss ~60% of Live Phishing URLs
 
 Pure offline lexical URL inspection catches lookalike domains, homographs, typosquats, raw IPs, high-abuse TLDs, and randomized throwaway domains in under ~1–2 ms with zero network calls. However, it has an honest structural ceiling:
 
-- **Abused PaaS / free-hosting platforms:** In this run, **128/196 (65.3%)** of missed OpenPhish URLs and **257/1198 (21.5%)** of missed PhishTank URLs were hosted on legitimate shared platforms (such as `pages.dev`, `vercel.app`, `weebly.com`, `blogspot.com`, `workers.dev`, `storage.googleapis.com`) with no brand impersonation in the hostname.
+- **Abused PaaS / free-hosting platforms:** In this run, **48/150 (32.0%)** of missed OpenPhish URLs and **276/1242 (22.2%)** of missed PhishTank URLs were hosted on legitimate shared platforms (such as `pages.dev`, `vercel.app`, `weebly.com`, `blogspot.com`, `workers.dev`, `storage.googleapis.com`) with no brand impersonation in the hostname.
 - **Compromised or generic domains:** Many remaining misses are clean-looking `.com` / `.io` / `.cc` domains whose maliciousness lives in the webpage HTML/login form or sender context rather than the URL string alone.
 - **Takeaway:** A **LOW** URL-only score is never a guarantee of safety. In practice, OpenScamDefense is designed to pair offline URL heuristics with **message/email/screenshot context** (`analyze-text`, `analyze-email`, `analyze-image`) and **opt-in local threat-intelligence feeds** (`OpenScamIntel` offline OpenPhish/PhishTank/URLhaus ingestion).
 
 ### Missed Phishing Breakdown (Aggregate Counts Only)
 
-- **OpenPhish top missed shared hosts:** `pages.dev` (82), `vercel.app` (30), `blogspot.com` (6), `workers.dev` (4), `netlify.app` (1), `duckdns.org` (1)
-- **OpenPhish top missed TLDs:** `.pages.dev` (82), `.vercel.app` (30), `.com` (28), `.blogspot.com` (6), `.workers.dev` (4), `.app` (4)
-- **PhishTank top missed shared hosts:** `bolt.host` (40), `weebly.com` (39), `vercel.app` (34), `square.site` (28), `gitbook.io` (25), `storage.googleapis.com` (19)
-- **PhishTank top missed TLDs:** `.com` (438), `.cc` (161), `.site` (54), `.io` (41), `.host` (40), `.vercel.app` (34)
+- **OpenPhish top missed shared hosts:** `pages.dev` (19), `blogspot.com` (12), `gitbook.io` (5), `netlify.app` (4), `vercel.app` (4), `workers.dev` (3)
+- **OpenPhish top missed TLDs:** `.com` (32), `.pages.dev` (19), `.blogspot.com` (12), `.io` (10), `.et` (7), `.homes` (6)
+- **PhishTank top missed shared hosts:** `vercel.app` (50), `weebly.com` (46), `bolt.host` (31), `gitbook.io` (26), `pages.dev` (19), `storage.googleapis.com` (19)
+- **PhishTank top missed TLDs:** `.com` (477), `.cc` (157), `.io` (63), `.vercel.app` (50), `.site` (43), `.host` (33)
 
 ## Benign False Positives on Tranco Top Domains
 
-Out of `2,000` Tranco top domains, `4` were intentional `MODERATE` warnings on public URL shorteners (`bit.ly`, `t.co`, `goo.gl`, `tinyurl.com`), and `16` were non-shortener false positives:
+Out of `2,000` Tranco top domains, `4` were intentional `MODERATE` warnings on public URL shorteners (`bit.ly`, `t.co`, `goo.gl`, `tinyurl.com`), and `6` were non-shortener false positives:
 
 | Domain | Risk Category | Score | Triggered Indicator(s) |
 | :--- | :--- | ---: | :--- |
-| `firefox-portal-detection.com` | `moderate` | 35.0 | `url_high_entropy_domain` |
-| `bytefcdn-oversea.com` | `moderate` | 35.0 | `url_high_entropy_domain` |
-| `r2zb9by05ne1mdf3-a.com` | `moderate` | 35.0 | `url_high_entropy_domain` |
-| `cloudflareinsights.com` | `moderate` | 35.0 | `url_high_entropy_domain` |
-| `browser-intake-datadoghq.com` | `moderate` | 35.0 | `url_high_entropy_domain` |
 | `behance.net` | `high` | 72.0 | `url_brand_typosquat` |
-| `usgovtrafficmanager.net` | `moderate` | 35.0 | `url_high_entropy_domain` |
-| `marketingcloudapis.com` | `moderate` | 35.0 | `url_high_entropy_domain` |
-| `beyondwickedmapping.org` | `moderate` | 35.0 | `url_high_entropy_domain` |
 | `ficbook.net` | `high` | 72.0 | `url_brand_typosquat` |
 | `18comic.vip` | `moderate` | 34.0 | `url_suspicious_tld` |
 | `filesdl.top` | `moderate` | 34.0 | `url_suspicious_tld` |
 | `downloadpage.xyz` | `moderate` | 34.0 | `url_suspicious_tld` |
 | `bpexch.xyz` | `moderate` | 34.0 | `url_suspicious_tld` |
-| `sfmc-marketing.com` | `moderate` | 35.0 | `url_high_entropy_domain` |
-| `enable-javascript.com` | `moderate` | 35.0 | `url_high_entropy_domain` |
 
 ## Reproduce Locally
 
