@@ -64,6 +64,24 @@ class TestOfficialRegionalDomains(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertTrue(self._ids(url) & _IMPERSONATION_IDS, url)
 
+    def test_entropy_check_distinguishes_english_from_random_domains(self) -> None:
+        for benign_url in (
+            "https://firefox-portal-detection.com/",
+            "https://enable-javascript.com/",
+            "https://cloudflareinsights.com/",
+            "https://usgovtrafficmanager.net/",
+        ):
+            with self.subTest(url=benign_url):
+                self.assertNotIn("url_high_entropy_domain", self._ids(benign_url), benign_url)
+
+        for random_url in (
+            "https://r2zb9by05ne1mdf3-a.com/",
+            "https://xkzqwpjrtmnbvc.com/",
+            "https://a9f3k2m8x1q7w4.com/",
+        ):
+            with self.subTest(url=random_url):
+                self.assertIn("url_high_entropy_domain", self._ids(random_url), random_url)
+
 
 class TestFamilyImpersonationScam(unittest.TestCase):
     def setUp(self) -> None:
