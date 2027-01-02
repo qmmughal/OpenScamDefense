@@ -1,0 +1,13 @@
+# Smithery configuration for OpenScamGuard (10-tool offline MCP server)
+# https://smithery.ai/docs/config#smitheryyaml
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties: {}
+  commandFunction: |-
+    () => ({
+      command: "openscamdefense",
+      args: ["mcp-serve"],
+      env: {}
+    })
