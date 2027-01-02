@@ -125,6 +125,14 @@ class TestFamilyImpersonationScam(unittest.TestCase):
         cats = {i.category for i in self.detector.analyze(ctx).indicators}
         self.assertIn(ScamCategory.PHISHING, cats)
 
+    def test_roman_urdu_easypaisa_scam_detected(self) -> None:
+        for text in (
+            "Apka Easypaisa account block ho raha hai, abhi OTP aur MPIN share karein warna balance freeze ho jayega.",
+            "Aapka JazzCash account band ho gaya hai, foran OTP bhejein.",
+        ):
+            with self.subTest(text=text):
+                self.assertIn("multilingual_scam_cues", self._ids(text))
+
 
 if __name__ == "__main__":
     unittest.main()

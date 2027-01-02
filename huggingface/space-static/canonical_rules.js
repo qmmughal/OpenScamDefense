@@ -391,7 +391,7 @@ export const CANONICAL_BUNDLE = {
         "\\b(?:ihr\\s+konto\\s+(?:wurde\\s+)?(?:gesperrt|eingeschr[äa]nkt)|paket\\s+(?:konnte\\s+nicht|wartet)|identit[äa]t\\s+best[äa]tigen)\\b",
         "\\b(?:sua\\s+conta\\s+(?:foi\\s+)?(?:suspensa|bloqueada)|taxa\\s+(?:de\\s+)?alf[âa]ndega|envie\\s+(?:o\\s+)?c[óo]digo\\s+pix|atualize\\s+seus\\s+dados)\\b",
         "\\b(?:akun\\s+anda\\s+(?:telah\\s+)?(?:diblokir|ditangguhkan)|verifikasi\\s+identitas|kirim\\s+kode\\s+otp|pajak\\s+hadiah)\\b",
-        "\\b(?:aapka\\s+(?:account|bank)\\s+(?:band|block)|jeeto|inaam\\s+nikla|otp\\s+batao|bisp\\s+imdad|kyc\\s+update\\s+karo)\\b",
+        "\\b(?:a?apka\\s+(?:[\\w-]+\\s+)?(?:account|bank|card|wallet|sim)\\s+(?:band|block|suspend|freeze)|(?:easypaisa|jazzcash|raast|sadapay|nayapay|paytm|phonepe|gpay|upi)\\s+(?:account\\s+)?(?:band|block|suspend|verify|kyc)|jeeto|inaam\\s+nikla|(?:otp|mpin|pin)\\s+(?:batao|bata(?:y?e?in|do)|share\\s+kar(?:o|ein)|bhej(?:o|ein)|send\\s+kar(?:o|ein))|bisp\\s+(?:imdad|8171)|kyc\\s+update\\s+kar(?:o|ein))\\b",
         "(?:تم\\s+تجميد\\s+حسابك|تم\\s+إيقاف\\s+حسابك|تحديث\\s+بياناتك\\s+البنكية|رمز\\s+التحقق\\s+فوراً|شحنتك\\s+محتجزة)",
         "(?:آپ\\s+کا\\s+اکاؤنٹ\\s+بند|انعام\\s+نکلا\\s+ہے|او\\s+ٹی\\s+پی\\s+بتائیں|بینک\\s+تصدیق)",
         "(?:आपका\\s+खाता\\s+बंद|केवाईसी\\s+अपडेट|ओटीपी\\s+बताएं|लॉटरी\\s+जीती)",
