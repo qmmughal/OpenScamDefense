@@ -121,6 +121,12 @@ jobs:
           fi
           curl -fsS -X POST http://127.0.0.1:18000/api/v1/analyze/url -H "Content-Type: application/json" -d '{"url":"https://paypa1-security-verify.xyz"}' | grep -q -E "high|critical"
           docker rm -f osd-api-ci
+      - name: Build & smoke-test MCP Docker image (Glama / Smithery introspection)
+        run: |
+          docker build -f Dockerfile -t openscamdefense-mcp:ci .
+          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"1.0"}}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' \
+            | docker run --rm -i openscamdefense-mcp:ci \
+            | grep -q '"check_url"'
 
   dotnet-sdk-tests:
     runs-on: ubuntu-latest
