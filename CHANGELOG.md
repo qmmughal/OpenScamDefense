@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.2] - 2027-01-02 (0.30% URL FPR, Real-World SMS Benchmark & Accessibility)
+
+### Added
+- **Reproducible Real-World SMS Benchmark (`benchmarks/real_world_text_eval.py`)**: Evaluates strictly offline providers on 5,574 real messages from the UCI SMS Spam Collection (`4,827` ham + `747` spam), publishing honest results in `benchmarks/results/REAL_WORLD_TEXT_BENCHMARK.md` (`0.00%` benign FPR, `100%` precision, `50.0%` recall on prize/cash-award scams, `11.65%` overall recall on legacy commercial SMS spam, `0.69 ms/msg`) with zero raw SMS leakage and unit tests in `tests/test_real_world_text_eval.py`.
+- **Prize / Cash-Award Claim Scam Patterns**: Expanded `social_engineering_urgency_prize` in `rules/common/core_text_rules.json` (and recompiled canonical JS bundles) to catch common prize/cash-award claim lures with `0 / 4,827` false positives on real ham SMS.
+- **Accessible Keyboard Navigation for React Web PWA Tabs (`web/src/App.tsx`, #15 by `@sarthakshetty94`)**: Added ARIA roving `tabIndex`, wrapping `ArrowLeft`/`ArrowRight`, `Home`/`End`, stable tab `id`s, `aria-controls="main-content"`, and focusable `<main id="main-content" tabIndex={-1}>` for the skip link.
+- **Hugging Face Space Auto-Sync Workflow (`.github/workflows/sync-hf-space.yml`)**: Automatically syncs `huggingface/space-static/` to the live Hugging Face Space on pushes to `main` when `HF_TOKEN` is configured.
+
+### Fixed
+- **High-Entropy URL False Positives (`detectors/url_analyzer.py`)**: Replaced naive Shannon-entropy threshold with `_is_randomized_domain_label()` (requiring digit-mixing, low vowel density, long consonant clusters, or extreme entropy `>= 4.15`), cutting Tranco Top 2,000 `MODERATE+` FPR from `1.00%` to `0.50%` (`0.30%` excluding URL shorteners) and lifting combined precision across 4,229 live URLs to `98.83%`.
+
+### Changed
+- **Launch & Directory Kit (`docs/LAUNCH_POSTS.md`)**: Refreshed LinkedIn, Show HN, Reddit, X, and Awesome-list / MCP directory copy around the real-world URL & SMS benchmarks.
+
 ## [1.0.1] - 2026-12-22 (Real-World URL Benchmark, False-Positive Fixes & README Refresh)
 
 ### Added

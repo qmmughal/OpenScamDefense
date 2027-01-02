@@ -1,4 +1,4 @@
-# OpenScamDefense — High-Signal Launch & Community Posts (`v1.0.1+`)
+# OpenScamDefense — High-Signal Launch & Community Posts (`v1.0.2+`)
 
 > **Posting rules that actually earn GitHub stars:**
 > 1. **Lead with a real story or an honest engineering finding**, never a feature dump.
@@ -116,7 +116,7 @@ Would love brutal feedback on false positives/negatives, the offline PSL/homogra
 **Angle:** Lead with the engineering post-mortem: why naive Shannon entropy flagged `enable-javascript.com`, why `.gov` domains tripped `.com` typosquat checks (`usgs.gov` vs `usps.com`), how PaaS-hosted phishing (`pages.dev`, `vercel.app`, `weebly.com`) caps lexical-only recall at ~38%, and how `OpenScamIntel` (Ed25519-signed STIX/TAXII/MISP bundles) bridges the gap.
 
 ### `r/Python`
-**Title:** `OpenScamDefense v1.0.1: Offline phishing URL, SMS, email & QR analyzer CLI + FastAPI + 10-tool MCP server (pip install openscamdefense)`
+**Title:** `OpenScamDefense v1.0.2: Offline phishing URL, SMS, email & QR analyzer CLI + FastAPI + 10-tool MCP server (pip install openscamdefense)`
 
 **Angle:** Lead with the 2-line CLI quickstart (`pip install openscamdefense`), sub-millisecond pure-Python offline PSL + homograph skeletonizer, zero-network unit test invariant (`patch(socket.socket)`), and reproducible `OpenPhish`/`PhishTank`/`Tranco` benchmark scripts.
 
