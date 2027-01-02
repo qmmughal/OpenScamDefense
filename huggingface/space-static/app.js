@@ -12,16 +12,20 @@ import {
 
 const EXAMPLES = {
   phishing: {
-    text: "URGENT: Your bank account has been suspended. Verify your identity at https://secure-bank-check.xyz/verify",
+    text: "URGENT: Your bank account is suspended. Verify your identity at https://secure-bank-check.xyz/verify",
+    url: "",
+  },
+  himum: {
+    text: "Hey mom, I lost my phone, this is my new number. Can you send £300 for rent today?",
     url: "",
   },
   url: { text: "", url: "https://paypa1-security-verify.xyz/signin" },
-  job: {
-    text: "Hi, I am a recruiter on WhatsApp. Earn $250 per day doing simple tasks rating apps from home!",
+  roman_urdu: {
+    text: "Apka Easypaisa account block ho raha hai, abhi OTP aur MPIN share karein warna balance freeze ho jayega.",
     url: "",
   },
-  voicemail: {
-    text: "This is the bank fraud department calling. Stay on the line and move your savings into a safe account immediately.",
+  job: {
+    text: "Hi, I am a recruiter on WhatsApp. Earn $250 per day doing simple tasks rating apps from home!",
     url: "",
   },
   multilingual: {
@@ -30,7 +34,7 @@ const EXAMPLES = {
   },
   legit: {
     text: "Your one-time security code is 482910. Never share this code with anyone, including bank employees.",
-    url: "https://www.paypal.com/signin",
+    url: "https://www.amazon.co.uk/gp/your-account",
   },
 };
 
@@ -86,7 +90,7 @@ for (const btn of document.querySelectorAll("[data-example]")) {
     if (!ex) return;
     textInput.value = ex.text;
     urlInput.value = ex.url;
-    resultCard.classList.add("hidden");
+    document.getElementById("checker-form").requestSubmit();
   });
 }
 document.getElementById("clear-btn").addEventListener("click", () => {

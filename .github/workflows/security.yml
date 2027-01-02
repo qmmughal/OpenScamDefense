@@ -12,8 +12,8 @@ jobs:
   security-hygiene:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Run static secret & policy invariant check
@@ -38,7 +38,7 @@ jobs:
   container-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build API image for Trivy scan
         run: docker build -f deployment/Dockerfile.api -t openscamdefense-api:scan .
       - name: Scan Docker image for HIGH/CRITICAL vulnerabilities

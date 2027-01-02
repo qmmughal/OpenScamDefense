@@ -108,7 +108,7 @@ dotnet add package OpenScamDefense.Sdk       # .NET 10 SDK
 - **Enterprise:** supplier invoice IBAN-change verifier (never auto-approves), multi-tenant PostgreSQL with RBAC, and zero-PII audit events.
 - **Local AI Model Manager:** hardware-aware `LITE` / `STANDARD` / `ADVANCED` profiles, an optional ONNX classifier ([model hub](https://huggingface.co/qmmughal/openscamdefense-model)), and consent-gated speech-to-text.
 - **Apps:** accessible React PWA, Capacitor mobile core and a Tauri v2 desktop scaffold.
-- **More CLI commands:** `analyze-email`, `analyze-image`, `analyze-document`, `analyze-conversation`, `analyze-voice`, `intel-match`, `countries`, `education`, `hardware-profile`, `models`, `leaderboard`.
+- **More CLI commands:** `analyze-batch`, `analyze-email`, `analyze-image`, `analyze-document`, `analyze-conversation`, `analyze-voice`, `intel-match`, `countries`, `education`, `hardware-profile`, `models`, `leaderboard`.
 
 </details>
 
