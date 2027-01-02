@@ -236,6 +236,146 @@ def analyze_voice_cmd(audio_path: Optional[Path], transcript: str, as_json: bool
         console.print(Panel(f"{result.risk_category.value.upper()} ({result.risk_score}/100)\n\n{result.summary}", title="Voice Scam Shield"))
 
 
+_RISK_ORDER = {"low": 0, "moderate": 1, "high": 2, "critical": 3}
+
+
+@main.command("analyze-batch")
+@click.option(
+    "--input-file",
+    "input_file",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+    help="Path to a sanitized JSONL file where each line has 'text' and/or 'url' (optional 'id').",
+)
+@click.option(
+    "--output-file",
+    "output_file",
+    type=click.Path(dir_okay=False, writable=True, path_type=Path),
+    default=None,
+    help="Optional JSONL path to write per-record triage results (never persists raw input bodies).",
+)
+@click.option(
+    "--min-risk",
+    "min_risk",
+    type=click.Choice(["low", "moderate", "high", "critical"], case_sensitive=False),
+    default="low",
+    show_default=True,
+    help="Only emit records at or above this risk category to --output-file.",
+)
+@click.option("--max-lines", default=10_000, show_default=True, type=int, help="Maximum non-empty JSONL lines to process.")
+@click.option("--max-bytes", default=25 * 1024 * 1024, show_default=True, type=int, help="Maximum input file size in bytes.")
+@click.option("--json", "as_json", is_flag=True, help="Output structured JSON summary.")
+def analyze_batch_cmd(
+    input_file: Path,
+    output_file: Optional[Path],
+    min_risk: str,
+    max_lines: int,
+    max_bytes: int,
+    as_json: bool,
+) -> None:
+    """Offline batch triage of a sanitized JSONL file of messages and/or URLs."""
+    resolved = input_file.resolve()
+    if not resolved.is_file():
+        raise click.BadParameter("Input path must be a regular file.", param_hint="--input-file")
+    if max_lines < 1:
+        raise click.BadParameter("--max-lines must be >= 1.", param_hint="--max-lines")
+    file_size = resolved.stat().st_size
+    if file_size > max_bytes:
+        raise click.ClickException(
+            f"Input file exceeds safety bound ({file_size} bytes > {max_bytes} bytes). Use --max-bytes to override."
+        )
+
+    pipeline = DetectionPipeline()
+    min_rank = _RISK_ORDER[min_risk.lower()]
+    counts = {"low": 0, "moderate": 0, "high": 0, "critical": 0}
+    processed = 0
+    emitted = 0
+    malformed = 0
+    truncated = False
+    out_records: list[dict[str, object]] = []
+
+    with resolved.open("r", encoding="utf-8", errors="replace") as handle:
+        for line_no, raw_line in enumerate(handle, start=1):
+            stripped = raw_line.strip()
+            if not stripped:
+                continue
+            if processed + malformed >= max_lines:
+                truncated = True
+                break
+            try:
+                row = json.loads(stripped)
+            except json.JSONDecodeError:
+                malformed += 1
+                out_records.append({"line": line_no, "error": "malformed_json"})
+                continue
+            if not isinstance(row, dict):
+                malformed += 1
+                out_records.append({"line": line_no, "error": "expected_json_object"})
+                continue
+
+            text_val = row.get("text")
+            url_val = row.get("url")
+            text_str = str(text_val) if isinstance(text_val, str) and text_val.strip() else None
+            url_str = str(url_val) if isinstance(url_val, str) and url_val.strip() else None
+            if not text_str and not url_str:
+                malformed += 1
+                out_records.append({"line": line_no, "error": "missing_text_and_url"})
+                continue
+
+            res = pipeline.analyze(AnalysisRequest(text=text_str, url=url_str))
+            cat = res.risk_category.value
+            counts[cat] = counts.get(cat, 0) + 1
+            processed += 1
+
+            if _RISK_ORDER[cat] >= min_rank:
+                record: dict[str, object] = {
+                    "line": line_no,
+                    "risk_category": cat,
+                    "risk_score": round(res.risk_score, 2),
+                    "uncertainty": res.uncertainty.level.value,
+                    "indicator_ids": [ind.id for ind in res.indicators],
+                    "summary": res.summary,
+                }
+                if "id" in row and row["id"] is not None:
+                    record["id"] = str(row["id"])[:120]
+                out_records.append(record)
+                emitted += 1
+
+    if output_file is not None:
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+        with output_file.open("w", encoding="utf-8") as out_handle:
+            for rec in out_records:
+                out_handle.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+    summary = {
+        "processed": processed,
+        "emitted": emitted,
+        "malformed": malformed,
+        "truncated": truncated,
+        "min_risk": min_risk.lower(),
+        "counts": counts,
+        "output_file": str(output_file) if output_file is not None else None,
+    }
+    if as_json:
+        click.echo(json.dumps(summary, indent=2))
+        return
+
+    table = Table(title="OpenScamDefense Offline Batch Triage Summary")
+    table.add_column("Metric")
+    table.add_column("Count", justify="right")
+    table.add_row("Processed", str(processed))
+    table.add_row("CRITICAL", str(counts["critical"]))
+    table.add_row("HIGH", str(counts["high"]))
+    table.add_row("MODERATE", str(counts["moderate"]))
+    table.add_row("LOW", str(counts["low"]))
+    table.add_row("Malformed / Skipped", str(malformed))
+    if output_file is not None:
+        table.add_row(f"Emitted (>={min_risk.upper()})", str(emitted))
+    console.print(table)
+    if truncated:
+        console.print(f"[yellow]Stopped at --max-lines={max_lines} safety bound.[/yellow]")
+
+
 @main.group("models")
 def models_group() -> None:
     """Discover registered models, check compatibility, and verify checksums."""
